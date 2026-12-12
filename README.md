@@ -1,8 +1,28 @@
 # PortfolioIQ
 
-PortfolioIQ is an investment research workspace for importing positions, comparing a portfolio with a benchmark, exploring risk, and exporting a dated valuation. The default Core Growth portfolio uses fictional instruments and a bundled historical teaching series. Visitors can explore it immediately. Register a local account to save private portfolios.
+Compare a portfolio with a benchmark, inspect allocation and drawdown, and export a dated valuation. The recorded Core Growth portfolio uses fictional holdings and a historical teaching dataset.
 
-![PortfolioIQ dashboard showing the historical teaching portfolio](docs/overview.png)
+[Watch the recorded demo](https://alokramtekeportfolio.vercel.app/assets/demos/portfolioiq.webm) · [Full-size screenshot](https://alokramtekeportfolio.vercel.app/assets/demos/portfolioiq.webp) · [Portfolio](https://alokramtekeportfolio.vercel.app/#portfolioiq) · [Automated checks](https://github.com/alok4127/PortfolioIQ/actions/workflows/ci.yml)
+
+[![Core Growth portfolio, benchmark returns and allocation using historical demo data](https://alokramtekeportfolio.vercel.app/assets/demos/portfolioiq.webp)](https://alokramtekeportfolio.vercel.app/assets/demos/portfolioiq.webm)
+
+## Explore the implementation
+
+The bundled series has 237 dates. Open **Performance** and choose **View chart data** to check the observations behind the comparison. Save a snapshot before editing holdings to preserve the original valuation.
+
+The calculation uses adjacent prices to compute returns. Volatility uses the sample standard deviation scaled by the square root of 252. Beta requires at least 20 return observations and a benchmark with measurable variance.
+
+```mermaid
+flowchart TD
+    A[Holdings] --> C[Value positions by date]
+    B[Historical prices] --> C
+    C --> D[Align benchmark dates]
+    D --> E[Calculate risk and returns]
+    E --> F[Interactive charts]
+    E --> G[Saved valuation]
+```
+
+[Calculations](backend/src/main/java/io/portfolioiq/analytics/Statistics.java) · [Known-return tests](backend/src/test/java/io/portfolioiq/analytics/StatisticsTest.java) · [Portfolio workflow](backend/src/test/java/io/portfolioiq/api/PortfolioWorkflowTest.java)
 
 ## Run on Windows
 
