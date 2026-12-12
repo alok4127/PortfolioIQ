@@ -1,0 +1,101 @@
+import {useEffect, useState} from 'react'
+import {useQuery} from '@tanstack/react-query'
+import {api} from '../services/api'
+import {money, type Position} from '../types/model'
+
+const products = ['BTC-USD', 'ETH-USD']
+type Trade = {symbol: string, price: number, time: string}
+type StockFeed = {status: string, trades: Trade[]}
+
+function Sparkline({trades}: {trades: Trade[]}) {
+  if (trades.length < 2) return <small>Collecting trades for the chart</small>
+  const values = trades.map(trade => trade.price)
+  const low = Math.min(...values)
+  const spread = Math.max(...values) - low
+  const coordinates = values.map((price, index) => {
+    const x = index * 118 / (values.length - 1) + 1
+    const y = spread ? 27 - (price - low) / spread * 23 : 16
+    return `${x.toFixed(1)},${y.toFixed(1)}`
+  }).join(' ')
+  return <svg className="quoteSparkline" viewBox="0 0 120 32" preserveAspectRatio="none"
+    role="img" aria-label={`Recent sampled trades, from ${money(values[0])} to ${money(values.at(-1))}`}>
+    <path className="baseline" d="M1 28H119" fill="none"/>
+    <polyline className="trace" points={coordinates} fill="none" vectorEffect="non-scaling-stroke"/>
+  </svg>
+}
+
+export function MarketWatch({holdings}: {holdings: Position[]}) {
+  const [quotes, setQuotes] = useState<Record<string, Trade[]>>({})
+  const [connection, setConnection] = useState('Connecting')
+  const [showStocks, setShowStocks] = useState(false)
+  const [now, setNow] = useState(Date.now)
+  const stocks = useQuery({queryKey: ['stock-trades'], queryFn: () => api<StockFeed>('market-data/trades'), enabled: showStocks, refetchInterval: 15000})
+  useEffect(() => {
+    let disposed = false
+    let socket: WebSocket
+    let retry: number
+    let delay = 1000
+    let lastMessage = Date.now()
+    let pending: Record<string, Trade> = {}
+    function connect() {
+      lastMessage = Date.now()
+      socket = new WebSocket('wss://ws-feed.exchange.coinbase.com')
+      socket.onopen = () => socket.send(JSON.stringify({type: 'subscribe', product_ids: products, channels: ['ticker', 'heartbeat']}))
+      socket.onmessage = ({data}) => {
+        let tick
+        try { tick = JSON.parse(data) } catch { return }
+        lastMessage = Date.now()
+        if (tick.type === 'error') { socket.close(); return }
+        if (tick.type !== 'ticker' || !products.includes(tick.product_id)) return
+        const price = Number(tick.price)
+        if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(Date.parse(tick.time))) return
+        delay = 1000
+        pending[tick.product_id] = {symbol: tick.product_id, price, time: tick.time}
+        setConnection('Connected')
+      }
+      socket.onerror = () => socket.close()
+      socket.onclose = () => {
+        if (disposed) return
+        setConnection('Reconnecting')
+        retry = window.setTimeout(connect, delay)
+        delay = Math.min(delay * 2, 30000)
+      }
+    }
+    connect()
+    const timer = window.setInterval(() => {
+      setNow(Date.now())
+      if (Object.keys(pending).length) {
+        const batch = pending
+        pending = {}
+        setQuotes(previous => {
+          const next = {...previous}
+          for (const trade of Object.values(batch)) {
+            const history = previous[trade.symbol] ?? []
+            if (history.length && Date.parse(trade.time) <= Date.parse(history.at(-1)!.time)) continue
+            next[trade.symbol] = [...history.slice(-59), trade]
+          }
+          return next
+        })
+      }
+      if (socket.readyState < WebSocket.CLOSING && Date.now() - lastMessage > 20000) socket.close()
+    }, 1000)
+    return () => { disposed = true; clearTimeout(retry); clearInterval(timer); socket.onclose = null; socket.close() }
+  }, [])
+  function tile(symbol: string, trade?: Trade, streaming = false) {
+    const age = trade ? now - Date.parse(trade.time) : Infinity
+    const fresh = age >= -5000 && age < 60000
+    const quantity = holdings.reduce((total, holding) =>
+      holding.symbol === symbol && holding.currency === 'USD' ? total + holding.quantity : total, 0)
+    return <div className="quoteTile" key={symbol}><b>{symbol}</b>
+      <strong>{trade ? money(trade.price) : '—'}</strong>
+      <small>{trade ? <><span className={fresh && streaming && connection === 'Connected' ? 'liveDot' : ''}/>{fresh && streaming && connection === 'Connected' ? 'Live' : 'Last trade'} · <time dateTime={trade.time} title={new Date(trade.time).toLocaleString()}>{new Date(trade.time).toLocaleString(undefined, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'})}</time></> : streaming && connection === 'Reconnecting' ? 'Feed unavailable · retrying' : 'Awaiting first trade'}</small>
+      {streaming && <Sparkline trades={quotes[symbol] ?? []}/>}
+      {trade && quantity > 0 && <small>Position at last trade · {money(quantity * trade.price)}</small>}
+    </div>
+  }
+  return <section className="panel watch"><div className="panelHead"><div><h2>Market watch</h2><p>Coinbase Exchange · Recent USD spot trades</p></div><span className="feedStatus" role="status">{connection}</span></div>
+    <div className="quoteGrid">{products.map(symbol => tile(symbol, quotes[symbol]?.at(-1), true))}</div>
+    <details onToggle={event => setShowStocks(event.currentTarget.open)}><summary>US equities · Alpaca IEX</summary><p>{stocks.isError ? 'Stock feed unavailable' : stocks.data?.status || 'Checking feed'} · checks every 15 seconds</p>
+      {!!stocks.data?.trades.length && <div className="quoteGrid">{stocks.data.trades.map(trade => tile(trade.symbol, trade))}</div>}
+    </details></section>
+}

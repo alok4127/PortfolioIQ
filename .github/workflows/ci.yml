@@ -1,0 +1,31 @@
+name: Verify PortfolioIQ
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: npm ci --prefix frontend
+      - run: npm test --prefix frontend
+      - run: npm run build --prefix frontend
+      - run: mvn -B -f backend/pom.xml verify
+      - name: Start PostgreSQL deployment
+        env:
+          POSTGRES_PASSWORD: ephemeral-ci-only
+        run: docker compose up --build --wait --wait-timeout 180
+      - run: python infra/smoke.py http://localhost:8090
+      - name: Stop services
+        if: always()
+        env:
+          POSTGRES_PASSWORD: ephemeral-ci-only
+        run: docker compose down

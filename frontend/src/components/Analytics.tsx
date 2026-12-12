@@ -1,0 +1,11 @@
+import {ArrowUpRight} from 'lucide-react'
+import {money,pct,type View,type Portfolio,type Position} from '../types/model'
+export function Metrics({v,p}:{v:View,p:Portfolio}){
+ const cards=[['Portfolio value',money(v.total,p.currency),v.holdings.length+' positions'],['Unrealized P&L',money(v.pnl,p.currency),'Against cost basis'],['Session change',pct(v.dailyChange,true),'Last two closes'],['Period price return',pct(v.metrics.periodReturn,true),'Current holdings']] as const
+ return <div className="metrics">{cards.map(([title,value,caption],i)=><section key={title}><div className="metricLabel">{title}</div><strong className={i===1||i===2||i===3?value.startsWith('-')?'negative':value==='—'?'':'positive':''}>{value}</strong><small>{caption}</small></section>)}</div>
+}
+export function Table({rows,currency,edit}:{rows:Position[],currency:string,edit?:(h:Position)=>void}){
+ return <div className="tableScroll"><table><thead><tr>{['Instrument','Quantity','Price','Market value','Weight','Unrealized P&L','As of',...(edit?['']:[])].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{rows.map(h=><tr key={h.id}><td><div className="instrument"><div><b>{h.symbol}</b><small>{h.name}</small></div></div></td><td>{h.quantity.toLocaleString()}</td><td>{money(h.price,h.currency)}</td><td>{money(h.value,currency)}</td><td>{pct(h.weight)}</td><td className={(h.pnl||0)<0?'negative':'positive'}>{money(h.pnl,currency)}</td><td>{h.asOf||'Unavailable'}<small>{h.source==='Teaching fixture'?'Sample prices':h.source}</small></td>{edit&&<td><button onClick={()=>edit(h)}>Edit</button></td>}</tr>)}</tbody></table>{!rows.length&&<div className="empty">No matching holdings.</div>}</div>
+}
+export function Movers({v}:{v:View}){return <section className="panel"><div className="panelHead"><div><h2>Top movers</h2><p>Largest absolute local-price changes</p></div><ArrowUpRight size={20}/></div><div className="weights">{[...v.holdings].filter(h=>h.change!=null&&h.kind!=='Cash').sort((a,b)=>Math.abs(b.change!)-Math.abs(a.change!)).slice(0,5).map(h=><button disabled key={h.id}><span>{h.symbol} <small>{h.name}</small></span><strong className={h.change!<0?'negative':'positive'}>{pct(h.change,true)}</strong></button>)}</div></section>}
+

@@ -1,0 +1,9 @@
+**/node_modules
+**/target
+**/dist
+.git
+.env
+.local
+data
+docs
+*.zip
