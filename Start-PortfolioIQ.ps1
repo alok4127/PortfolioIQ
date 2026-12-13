@@ -1,4 +1,4 @@
-param([switch]$Rebuild)
+param([switch]$Rebuild, [switch]$OpenBrowser)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $javaPath = $null
@@ -26,6 +26,38 @@ if ($Rebuild -or !(Test-Path $jar)) {
     if ($LASTEXITCODE) {throw 'Backend tests or packaging failed.'}
 }
 if (!$env:PORT) {$env:PORT='8090'}
-Write-Host "Open http://localhost:$env:PORT once PortfolioApplication has started. Press Ctrl+C to stop."
-& $javaPath -jar $jar
-exit $LASTEXITCODE
+$url = "http://127.0.0.1:$env:PORT/overview"
+if ($OpenBrowser) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $jar).Path)
+    try {
+        $reader = [IO.StreamReader]::new($archive.GetEntry('BOOT-INF/classes/static/index.html').Open())
+        try { $html = $reader.ReadToEnd() } finally { $reader.Dispose() }
+    } finally { $archive.Dispose() }
+    $asset = [regex]::Match($html, '/assets/index-[\w-]+\.js').Value
+    if (!$asset) { throw 'Missing frontend bundle. Rebuild PortfolioIQ.' }
+    $openDashboard = {
+        param($address, $bundle, $attempts)
+        for ($attempt = 0; $attempt -lt $attempts; $attempt++) {
+            if ($attempt -gt 0) { Start-Sleep -Seconds 1 }
+            try {
+                $response = Invoke-WebRequest -UseBasicParsing -Uri $address -TimeoutSec 2
+            } catch { continue }
+            if ($response.Content.Contains($bundle)) {
+                Start-Process $address
+                return $true
+            }
+        }
+        return $false
+    }
+    if (& $openDashboard $url $asset 1) { exit 0 }
+    $opener = Start-Job -ArgumentList $url,$asset,60 -ScriptBlock $openDashboard
+}
+Write-Host "PortfolioIQ: $url  Keep this window open. Press Ctrl+C to stop."
+try {
+    & $javaPath -jar $jar
+    $result = $LASTEXITCODE
+} finally {
+    if ($opener) { Remove-Job $opener -Force -ErrorAction SilentlyContinue }
+}
+exit $result

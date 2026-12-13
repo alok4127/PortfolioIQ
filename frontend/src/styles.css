@@ -4,8 +4,8 @@
   --sub: #52464a; --muted: #675b5f; --line: #d9cfc6;
   --blue: #773c4b; --teal: #575d3f; --tint: #f0e4e7;
   --pos: #286349; --neg: #a4362e;
-  --rail: #ece5da; --rail-text: #31272a; --rail-muted: #665c57;
-  --rail-link: #51474a; --rail-hover: #e7d8da; --rail-active: #512932;
+  --rail: #f1ebe2; --rail-text: #251e20; --rail-muted: #514448;
+  --rail-link: #31272a; --rail-hover: #e5d3d7; --rail-active: #48212c;
   --rail-accent: #773c4b; --rail-line: #d6cbbf; --rail-avatar: #e0d0d3;
   --allocation-1: #773c4b; --allocation-2: #a57646; --allocation-3: #657051;
   --allocation-4: #536877; --allocation-5: #b29059; --allocation-6: #8b6b80;
@@ -13,7 +13,7 @@
 }
 html[data-theme=dark]{
  --bg:#111613;--surface:#191f1b;--text:#f4f1e6;--sub:#c6c9bf;--muted:#abb6aa;
- --line:#38433b;--blue:#93d5b9;--teal:#ecac77;--tint:#253c32;--pos:#88d7ae;--neg:#ff9986;color-scheme:dark
+ --line:#38433b;--blue:#93d5b9;--teal:#ecac77;--tint:#253c32;--pos:#88d7ae;--neg:#ff9986;color-scheme:dark;
  --rail:#142820;--rail-text:#f7f4eb;--rail-muted:#a4b6ab;--rail-link:#dae3dc;
  --rail-hover:#284438;--rail-active:#fff;--rail-accent:#edab76;--rail-line:#ffffff24;--rail-avatar:#31483d;
  --allocation-1:#226654;--allocation-2:#c17847;--allocation-3:#788d72;
@@ -36,7 +36,6 @@ h2{font-size:19px;letter-spacing:-.6px;font-weight:640}
 h3{margin-top:22px}
 aside{width:216px;position:fixed;inset:0 auto 0 0;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:5}
 .brand{display:flex;align-items:center;padding:22px 20px;font-size:25px;letter-spacing:-1.6px;font-weight:700}
-.brand b{color:var(--blue)}
 .navList{padding:3px 13px;overflow:auto}
 .navList h5{text-transform:uppercase;font-size:10px;color:var(--muted);letter-spacing:1.4px;margin:22px 13px 8px}
 .navList a{display:flex;align-items:center;gap:12px;color:var(--sub);padding:10px 12px;margin:2px 0;font-weight:550;border-radius:3px}
@@ -182,13 +181,12 @@ header select{min-width:0;max-width:50vw}
 /* Masthead and navigation */
 body{font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;accent-color:var(--blue)}
 aside{background:var(--rail);color:var(--rail-text);border:0;box-shadow:inset -1px 0 var(--rail-line)}
-.brand{font: bold 31px var(--serif);letter-spacing:-1.7px;border-bottom:1px solid var(--rail-line)}
-.brand b{color:var(--rail-accent);font-style:italic}
+.brand{font:normal 700 30px/1.2 var(--serif);letter-spacing:-1.2px;color:var(--rail-text);border-bottom:1px solid var(--rail-line)}
 .navList h5,.metricLabel,.sourceTag,th,.quoteTile b{font:600 11px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.09em}
 .navList h5{color:var(--rail-muted)}
-.navList a{color:var(--rail-link);font-weight:450;border-radius:2px}
+.navList a{color:var(--rail-link);font-weight:600;border-radius:2px}
 .navList a:hover,.navList a.active{background:var(--rail-hover);color:var(--rail-active);box-shadow:inset 2px 0 var(--rail-accent)}
-.navList a svg{stroke-width:1.55;transition:transform .2s}
+.navList a svg{stroke-width:1.9;transition:transform .2s}
 .navList a:hover svg{transform:translateX(2px)}
 .account{border-color:var(--rail-line);overflow-wrap:anywhere}
 .account button{background:none;color:var(--rail-accent);margin-top:4px}
