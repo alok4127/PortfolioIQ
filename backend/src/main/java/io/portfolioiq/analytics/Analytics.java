@@ -7,7 +7,8 @@ import java.util.*;
 import static java.math.MathContext.DECIMAL128;
 @Service public class Analytics {
  final JdbcTemplate db;
- public Analytics(JdbcTemplate db){this.db=db;}
+ final io.portfolioiq.infrastructure.PrivateRecords records;
+ public Analytics(JdbcTemplate db,io.portfolioiq.infrastructure.PrivateRecords records){this.db=db;this.records=records;}
  public static BigDecimal value(BigDecimal quantity,BigDecimal price,BigDecimal fx){return quantity.multiply(price).multiply(fx);}
  record Lot(long id,String symbol,String name,String kind,String sector,String geography,String currency,String exchange,String source,BigDecimal quantity,BigDecimal cost,LocalDate acquired){}
  public record Position(long id,String symbol,String name,String kind,String sector,String geography,String currency,String exchange,String source,BigDecimal quantity,BigDecimal cost,LocalDate tradeDate,LocalDate asOf,BigDecimal price,BigDecimal value,BigDecimal pnl,Double weight,Double change){}
@@ -18,7 +19,16 @@ import static java.math.MathContext.DECIMAL128;
  }
  public View calculate(Map<String,Object> p,LocalDate from,LocalDate to){
   String base=(String)p.get("currency"),benchmark=(String)p.get("benchmark");boolean fixture=benchmark.equals("IQ100");
-  var lots=db.query("select h.*,i.name,i.kind,i.sector,i.geography,i.currency,i.exchange,i.source from holding h join instrument i on i.symbol=h.symbol where portfolio_id=? order by h.id",(rs,i)->new Lot(rs.getLong("id"),rs.getString("symbol"),rs.getString("name"),rs.getString("kind"),rs.getString("sector"),rs.getString("geography"),rs.getString("currency"),rs.getString("exchange"),rs.getString("source"),rs.getBigDecimal("quantity"),rs.getBigDecimal("average_cost"),rs.getObject("trade_date",LocalDate.class)),p.get("id"));
+  var instruments=new HashMap<String,Map<String,Object>>();
+  for(var row:db.queryForList("select * from instrument"))instruments.put((String)row.get("symbol"),row);
+  var lots=new ArrayList<Lot>();
+  for(var row:db.queryForList("select * from holding where portfolio_id=? order by id",p.get("id"))){
+   var h=records.holding(row);
+   var i=instruments.get(h.symbol());
+   lots.add(new Lot(((Number)row.get("id")).longValue(),h.symbol(),(String)i.get("name"),(String)i.get("kind"),
+       (String)i.get("sector"),(String)i.get("geography"),(String)i.get("currency"),(String)i.get("exchange"),
+       (String)i.get("source"),h.quantity(),h.cost(),h.date()));
+  }
   var prices=new HashMap<String,NavigableMap<LocalDate,BigDecimal>>();
   for(var s:db.queryForList("select symbol from instrument",String.class))prices.put(s,new TreeMap<>());
   db.query("select symbol,day,close from price",rs->{prices.get(rs.getString(1)).put(rs.getObject(2,LocalDate.class),rs.getBigDecimal(3));});

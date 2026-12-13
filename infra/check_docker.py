@@ -1,4 +1,5 @@
 """Build and verify a separate, disposable PostgreSQL deployment on loopback."""
+import base64
 import os
 from pathlib import Path
 import secrets
@@ -9,7 +10,7 @@ from smoke import main
 def verify():
     root = Path(__file__).resolve().parents[1]
     project = "portfolioiq-check-" + secrets.token_hex(6)
-    env = dict(os.environ, HOST_PORT="0", POSTGRES_PASSWORD=secrets.token_hex(32),
+    env = dict(os.environ, PORTFOLIO_SECURITY_KEY=base64.b64encode(os.urandom(32)).decode(), PORTFOLIO_ALERT_URL="", PORTFOLIO_ALERT_TOKEN="", PORTFOLIO_REQUIRE_MFA="false", HOST_PORT="0", POSTGRES_PASSWORD=secrets.token_hex(32),
                ALPACA_API_KEY="", ALPACA_API_SECRET="", ALPHA_VANTAGE_API_KEY="",
                COOKIE_SECURE="false")
     command = ["docker", "compose", "-p", project, "-f", "docker-compose.yml"]

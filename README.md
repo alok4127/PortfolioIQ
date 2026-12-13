@@ -1,28 +1,8 @@
 # PortfolioIQ
 
-Compare a portfolio with a benchmark, inspect allocation and drawdown, and export a dated valuation. The recorded Core Growth portfolio uses fictional holdings and a historical teaching dataset.
+PortfolioIQ is an investment research workspace for importing positions, comparing a portfolio with a benchmark, exploring risk, and exporting a dated valuation. The default Core Growth portfolio uses fictional instruments and a bundled historical teaching series. Visitors can explore it immediately. Register a local account to save private portfolios.
 
-[Watch the recorded demo](https://alokramtekeportfolio.vercel.app/assets/demos/portfolioiq.webm) · [Full-size screenshot](https://alokramtekeportfolio.vercel.app/assets/demos/portfolioiq.webp) · [Portfolio](https://alokramtekeportfolio.vercel.app/#portfolioiq) · [Automated checks](https://github.com/alok4127/PortfolioIQ/actions/workflows/ci.yml)
-
-[![Core Growth portfolio, benchmark returns and allocation using historical demo data](https://alokramtekeportfolio.vercel.app/assets/demos/portfolioiq.webp)](https://alokramtekeportfolio.vercel.app/assets/demos/portfolioiq.webm)
-
-## Explore the implementation
-
-The bundled series has 237 dates. Open **Performance** and choose **View chart data** to check the observations behind the comparison. Save a snapshot before editing holdings to preserve the original valuation.
-
-The calculation uses adjacent prices to compute returns. Volatility uses the sample standard deviation scaled by the square root of 252. Beta requires at least 20 return observations and a benchmark with measurable variance.
-
-```mermaid
-flowchart TD
-    A[Holdings] --> C[Value positions by date]
-    B[Historical prices] --> C
-    C --> D[Align benchmark dates]
-    D --> E[Calculate risk and returns]
-    E --> F[Interactive charts]
-    E --> G[Saved valuation]
-```
-
-[Calculations](backend/src/main/java/io/portfolioiq/analytics/Statistics.java) · [Known-return tests](backend/src/test/java/io/portfolioiq/analytics/StatisticsTest.java) · [Portfolio workflow](backend/src/test/java/io/portfolioiq/api/PortfolioWorkflowTest.java)
+![PortfolioIQ dashboard showing the historical teaching portfolio](docs/overview.png)
 
 ## Run on Windows
 
@@ -33,6 +13,8 @@ Open the entire **Portfolio IQ** folder in VS Code. In its PowerShell terminal r
 ```
 
 Open **http://localhost:8090/overview** after Spring reports that it has started. Leave the terminal running. Ctrl+C stops the app. The packaged app requires Java 21 or later. Building from a fresh source checkout also requires Maven 3.9 and Node.js 22 with npm. After editing the source, rebuild with `powershell -ExecutionPolicy Bypass -File .\Start-PortfolioIQ.ps1 -Rebuild`.
+
+**Before upgrading a previous installation**, stop the application, make a protected offline backup of the database and preserve its original key separately. The first startup migrates private records to encrypted storage. Restoring the pre-upgrade backup is the rollback procedure. A lost key prevents recovery of encrypted records.
 
 Local data persists under `data/`. Run one local server per H2 database file. If another copy is running, open its dashboard or close its terminal before restarting. For containers, use PostgreSQL.
 
@@ -48,7 +30,7 @@ Local data persists under `data/`. Run one local server per H2 database file. If
 
 On Windows, start Docker Desktop and double-click **Check-Docker.cmd** to run the full HTTP workflow against a temporary PostgreSQL stack. This check requires Python 3 and Docker Compose. It picks a free loopback port, generates a database password, and removes its own test containers and volume when finished.
 
-On a Docker Compose host, copy `.env.example` to `.env` and set a unique `POSTGRES_PASSWORD`. Keep this file private. Run:
+On a Docker Compose host, copy `.env.example` to `.env` and set a unique `POSTGRES_PASSWORD` and a persistent `PORTFOLIO_SECURITY_KEY` (32 random bytes encoded as base64). Keep this file private. Run:
 
 ```sh
 docker compose up --build -d --wait
@@ -62,7 +44,7 @@ For a public HTTPS deployment, point a hostname at the server, allow inbound TCP
 docker compose -f docker-compose.yml -f compose.https.yml up --build -d --wait
 ```
 
-Open your hostname over HTTPS. The gateway proxies to Spring, stores certificates in a named volume and enables secure session cookies on the app. Keep one app replica with the current scheduler and in-memory HTTP sessions. Restarting the app requires signing in again.
+Before starting the HTTPS deployment, configure a persistent random 32-byte base64 PORTFOLIO_SECURITY_KEY in your server secret store. The HTTPS profile requires authenticator MFA. Open your hostname over HTTPS. The gateway proxies to Spring, stores certificates in a named volume and enables secure session cookies on the app. Keep one app replica with the current scheduler and in-memory HTTP sessions. Restarting the app requires signing in again.
 
 ## Data and calculations
 
@@ -86,6 +68,7 @@ npm test --prefix frontend
 npm run build --prefix frontend
 mvn -B -f backend/pom.xml verify
 python infra/test_jar.py
+python infra/test_recovery.py
 ```
 
 The packaged HTTP test starts a disposable database, registers two users, tests cross-account denial, checks atomic imports and known fixture valuations, books a trade, verifies snapshot history and exports a report. GitHub Actions also runs the HTTP checks against a fresh PostgreSQL Compose deployment. The HTTP test creates accounts and portfolios, so use a disposable deployment for that check.
@@ -94,3 +77,14 @@ The packaged HTTP test starts a disposable database, registers two users, tests 
 ### Intraday market watch
 
 Overview and Market data stream BTC-USD and ETH-USD trades directly from Coinbase Exchange in the browser. The feed requires internet access and displays the exchange trade time. The sparklines accumulate up to 60 timestamped trade samples per symbol while the panel is open, at most one sample per second. If disconnected, the panel retains the last observation and reconnects with backoff. For the US equities panel, supply ALPACA_API_KEY and ALPACA_API_SECRET in the server environment (or Compose .env). The server checks Alpaca IEX for SPY, AAPL, IBM and MSFT up to once per 15 seconds while the US equities panel is expanded. Matched USD holdings show a position estimate. Historical analytics and reports continue to use dated closes.
+
+
+## Account security and recovery
+
+The local launcher creates a persistent encryption key in the private data directory if no key is configured. Preserve that key separately when backing up the database. Never commit it. In Settings, enroll a time-based authenticator, retain the eight single-use recovery codes privately, review recent sign-ins and failed attempts, and revoke other sessions. A sign-in using a recovery code permits replacement of a lost authenticator. Private CSV and snapshot exports require recent password verification and, when enrolled, a fresh authenticator code. Sessions expire after 15 minutes without user interaction and at most eight hours.
+
+On localhost or the configured HTTPS origin, open **Settings** to register a passkey. The browser needs support for discoverable, user-verified ES256 credentials. Choose **Sign in with a passkey** on the sign-in tab. You can remove a key and revoke other sessions from Settings. Open a portfolio detail page to browse its activity. Both portfolio and account histories support older pages.
+
+Use `git config --local core.hooksPath .githooks` in each Git checkout to enable the pre-push scanner. Run `python infra/scan_secrets.py --tracked` for a working-tree check. CI runs additional secret and dependency checks. To test the layout and passkeys against a disposable database, run `python infra/test_jar.py --browser "<path-to-Chrome-or-Edge>"` with Node 22 or newer. The test uses its own browser profile and a virtual authenticator.
+
+The V3 database migration retains existing password digests and upgrades the work factor on the next successful sign-in. The health endpoint now performs a rolled-back write against a dedicated probe row. See [security and recovery operations](docs/security.md) for deployment boundaries and backup instructions.

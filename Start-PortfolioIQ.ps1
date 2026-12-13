@@ -25,8 +25,27 @@ if ($Rebuild -or !(Test-Path $jar)) {
     & mvn.cmd -f backend/pom.xml verify
     if ($LASTEXITCODE) {throw 'Backend tests or packaging failed.'}
 }
+if (!$env:PORTFOLIO_SECURITY_KEY) {
+    $keyPath = Join-Path $PSScriptRoot 'data/security.key'
+    if (!(Test-Path $keyPath)) {
+        New-Item -ItemType Directory -Path (Split-Path $keyPath) -Force | Out-Null
+        $bytes = New-Object byte[] 32
+        $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+        try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+        try {
+            $stream = [IO.File]::Open($keyPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write)
+            try {
+                $encoded = [Text.Encoding]::ASCII.GetBytes([Convert]::ToBase64String($bytes))
+                $stream.Write($encoded, 0, $encoded.Length)
+            } finally { $stream.Dispose() }
+        } catch [IO.IOException] {
+            if (!(Test-Path $keyPath)) { throw }
+        }
+    }
+    $env:PORTFOLIO_SECURITY_KEY = (Get-Content -LiteralPath $keyPath -Raw).Trim()
+}
 if (!$env:PORT) {$env:PORT='8090'}
-$url = "http://127.0.0.1:$env:PORT/overview"
+$url = "http://localhost:$env:PORT/overview"
 if ($OpenBrowser) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $jar).Path)
@@ -42,6 +61,8 @@ if ($OpenBrowser) {
             if ($attempt -gt 0) { Start-Sleep -Seconds 1 }
             try {
                 $response = Invoke-WebRequest -UseBasicParsing -Uri $address -TimeoutSec 2
+                $health = Invoke-RestMethod -Uri ([uri]::new([uri]$address, '/api/health')) -TimeoutSec 3
+                if ($health.status -ne 'UP') { continue }
             } catch { continue }
             if ($response.Content.Contains($bundle)) {
                 Start-Process $address

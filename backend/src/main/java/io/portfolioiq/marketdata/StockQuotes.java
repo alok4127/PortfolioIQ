@@ -27,6 +27,22 @@ class StockQuotes {
         this.mapper = mapper;
     }
 
+    static Result parse(com.fasterxml.jackson.databind.JsonNode response, Instant now) {
+        var rows=response.path("trades");
+        if (!rows.isObject()) throw new IllegalArgumentException("Missing IEX trades");
+        var trades=new ArrayList<Trade>();
+        for (String symbol : SYMBOLS) {
+            var row=rows.path(symbol);
+            if (!row.path("p").isNumber() || row.get("p").decimalValue().signum()<=0) continue;
+            try {
+                Instant time=Instant.parse(row.path("t").asText());
+                if (!time.isAfter(now.plusSeconds(5))) trades.add(new Trade(symbol,row.get("p").decimalValue(),time));
+            } catch (java.time.format.DateTimeParseException ignored) { /* Skip an invalid observation. */ }
+        }
+        String status=trades.isEmpty()?"No valid IEX trades":trades.size()<SYMBOLS.size()?"Partial IEX coverage":"Latest reported IEX trades";
+        return new Result(status,List.copyOf(trades));
+    }
+
     @GetMapping("/api/market-data/trades")
     synchronized Result latest() {
         if (key.isBlank() || secret.isBlank()) return new Result("IEX feed requires server credentials", List.of());
@@ -37,14 +53,7 @@ class StockQuotes {
                     .header("APCA-API-KEY-ID", key).header("APCA-API-SECRET-KEY", secret).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) throw new java.io.IOException();
-            var rows = mapper.readTree(response.body()).path("trades");
-            var trades = new ArrayList<Trade>();
-            for (String symbol : SYMBOLS) {
-                var row = rows.path(symbol);
-                if (!row.path("p").isNumber() || row.get("p").decimalValue().signum() <= 0) continue;
-                trades.add(new Trade(symbol, row.get("p").decimalValue(), Instant.parse(row.path("t").asText())));
-            }
-            cached = new Result(trades.isEmpty() ? "No trades returned" : "Latest reported trades", List.copyOf(trades));
+            cached = parse(mapper.readTree(response.body()), Instant.now());
         } catch (Exception e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             cached = new Result("Refresh unavailable", cached.trades());

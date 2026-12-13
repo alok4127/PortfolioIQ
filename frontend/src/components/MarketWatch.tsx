@@ -84,11 +84,12 @@ export function MarketWatch({holdings}: {holdings: Position[]}) {
   function tile(symbol: string, trade?: Trade, streaming = false) {
     const age = trade ? now - Date.parse(trade.time) : Infinity
     const fresh = age >= -5000 && age < 60000
+    const label = fresh && streaming && connection === 'Connected' ? 'Live' : streaming ? 'Last received trade' : stocks.isError || stocks.data?.status==='Refresh unavailable' ? 'Cached IEX trade' : fresh ? 'Recent IEX trade' : 'Stale IEX trade'
     const quantity = holdings.reduce((total, holding) =>
       holding.symbol === symbol && holding.currency === 'USD' ? total + holding.quantity : total, 0)
     return <div className="quoteTile" key={symbol}><b>{symbol}</b>
       <strong>{trade ? money(trade.price) : '—'}</strong>
-      <small>{trade ? <><span className={fresh && streaming && connection === 'Connected' ? 'liveDot' : ''}/>{fresh && streaming && connection === 'Connected' ? 'Live' : 'Last trade'} · <time dateTime={trade.time} title={new Date(trade.time).toLocaleString()}>{new Date(trade.time).toLocaleString(undefined, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'})}</time></> : streaming && connection === 'Reconnecting' ? 'Feed unavailable · retrying' : 'Awaiting first trade'}</small>
+      <small>{trade ? <><span className={fresh && streaming && connection === 'Connected' ? 'liveDot' : ''}/>{label} · <time dateTime={trade.time} title={new Date(trade.time).toLocaleString()}>{new Date(trade.time).toLocaleString(undefined, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'})}</time></> : streaming && connection === 'Reconnecting' ? 'Feed unavailable · retrying' : 'Awaiting first trade'}</small>
       {streaming && <Sparkline trades={quotes[symbol] ?? []}/>}
       {trade && quantity > 0 && <small>Position at last trade · {money(quantity * trade.price)}</small>}
     </div>
@@ -96,6 +97,7 @@ export function MarketWatch({holdings}: {holdings: Position[]}) {
   return <section className="panel watch"><div className="panelHead"><div><h2>Market watch</h2><p>Coinbase Exchange · Recent USD spot trades</p></div><span className="feedStatus" role="status">{connection}</span></div>
     <div className="quoteGrid">{products.map(symbol => tile(symbol, quotes[symbol]?.at(-1), true))}</div>
     <details onToggle={event => setShowStocks(event.currentTarget.open)}><summary>US equities · Alpaca IEX</summary><p>{stocks.isError ? 'Stock feed unavailable' : stocks.data?.status || 'Checking feed'} · checks every 15 seconds</p>
+      {(stocks.isError || stocks.data?.status==='Refresh unavailable') && <button onClick={()=>stocks.refetch()}>Retry equity feed</button>}
       {!!stocks.data?.trades.length && <div className="quoteGrid">{stocks.data.trades.map(trade => tile(trade.symbol, trade))}</div>}
     </details></section>
 }
