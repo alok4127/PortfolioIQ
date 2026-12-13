@@ -18,7 +18,7 @@
     "react-router-dom": "^7.18.7",
     "recharts": "^2.12.3",
     "tailwind-merge": "^2.2.2",
-    "zustand": "^4.5.2"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@types/node": "^20.11.30",
