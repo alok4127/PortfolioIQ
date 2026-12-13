@@ -57,11 +57,13 @@ if ($OpenBrowser) {
     if (!$asset) { throw 'Missing frontend bundle. Rebuild PortfolioIQ.' }
     $openDashboard = {
         param($address, $bundle, $attempts)
+        # Probe the IPv4 loopback listener directly. The browser still uses the passkey origin.
+        $probe = $address.Replace('http://localhost:', 'http://127.0.0.1:')
         for ($attempt = 0; $attempt -lt $attempts; $attempt++) {
             if ($attempt -gt 0) { Start-Sleep -Seconds 1 }
             try {
-                $response = Invoke-WebRequest -UseBasicParsing -Uri $address -TimeoutSec 2
-                $health = Invoke-RestMethod -Uri ([uri]::new([uri]$address, '/api/health')) -TimeoutSec 3
+                $response = Invoke-WebRequest -UseBasicParsing -Uri $probe -TimeoutSec 2
+                $health = Invoke-RestMethod -Uri ([uri]::new([uri]$probe, '/api/health')) -TimeoutSec 3
                 if ($health.status -ne 'UP') { continue }
             } catch { continue }
             if ($response.Content.Contains($bundle)) {

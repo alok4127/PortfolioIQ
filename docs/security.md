@@ -40,6 +40,20 @@ The local default uses the H2 workspace scheme with immediate commit flushing. I
 
 Run infra/test_recovery.py against its disposable H2 database to exercise a forced shutdown, verify persisted holdings and successful writes, and start a restored copy. Never copy an open H2 MVStore file as a backup. Stop the app before copying data/workspace.mv.db, and separately protect data/security.key. Restore to a separate test directory first.
 
+## Local encrypted backups
+
+When using the default desktop H2 workspace, the application saves the first daily snapshot to `data/backups/portfolioiq-YYYY-MM-DD.piq` on startup or at 02:30 local time. The app must run for a backup to occur. The first run after a missed day captures current data. It never recreates missed historical states. A snapshot contains the committed database as of the backup, including security and migration tables. The application streams H2's logical script into AES-GCM with an independent derived key and publishes a completed archive by atomic rename. Check the console for success or failure. In-memory tests and PostgreSQL do not use this scheduler.
+
+Store a protected copy of the original security key separately, keep off-device copies of archives and monitor available space. Local archives are retained until explicitly removed. A local copy alone cannot protect against disk loss. The archive excludes the key and external environment settings.
+
+For a trusted archive from this installation, run the following from the project root with Java 21 or newer. Supply the original key using PORTFOLIO_SECURITY_KEY or the launcher's data/security.key. Change the sample filename and choose a new destination under data. The restore needs enough heap to authenticate the entire logical export before executing it.
+
+```powershell
+java -jar backend/target/portfolioiq-1.0.0-exec.jar --restore-local data/backups/portfolioiq-YYYY-MM-DD.piq data/recovery-test
+```
+
+The restore refuses an existing directory. It creates a separate workspace.mv.db and verifies a write. To check the recovered copy, use a separate terminal with the original security key, a different PORT, and DATABASE_URL set to `jdbc:h2:workspace:./data/recovery-test/workspace;NON_KEYWORDS=DAY;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;WRITE_DELAY=0`. Disable outbound integrations during the drill. Verify sign-in, valuation and a new write before considering any production replacement. The automated recovery test uses disposable accounts and checks the same operations.
+
 ## Encrypted PostgreSQL backups
 
 On the Compose host, install GPG and provision a backup encryption public key whose private key is retained separately. Set the full recipient fingerprint in your scheduler. Run:
@@ -51,6 +65,12 @@ The script pipes pg_dump directly into GPG and retains only successful encrypted
 Linux hosts using systemd can install the service and timer in infra/ under /etc/systemd/system/. Adjust the deployment path and service user to match the Compose host. Configure BACKUP_RECIPIENT and BACKUP_DIRECTORY in /etc/portfolioiq/backup.env. The service account needs access to the deployed Compose project, its Docker daemon, a trusted public encryption key and the destination directory. Run the service once and verify a separate restore before enabling the timer with `systemctl enable --now portfolioiq-backup.timer`. The timer runs at 02:30 host time and catches missed runs.
 
 For a recovery drill, create an isolated, empty PostgreSQL database with no production connections. Decrypt a backup on the trusted restore host and stream it into pg_restore using that isolated database's credentials. Verify migration history, account sign-in, portfolio valuation, write readiness and a new write. Record the recovery time and result. Do not restore into the live database during a drill.
+
+## Deployment verification
+
+Run `python infra/test_webhook.py` with OpenSSL and a JDK after packaging. It uses disposable data and a temporary TLS receiver. Its certificate is trusted only by the test JVM.
+
+On the deployed Compose host, run `python infra/verify_host.py https://your-host.example --backup-directory /secure/backups`. This checks write readiness, the freshness of all four IEX trades, recent webhook and passkey activity, the timer, and the presence of a recent backup file. An unverified item results in exit code 1. Run during active trading after completing a passkey login and an alert-producing account action. Quiet periods and closed markets can produce unverified checks. An archive timestamp cannot establish restorability. The sign-in event does not identify the physical authenticator. This check does not send a test notification or modify financial records.
 
 ## Market data
 
