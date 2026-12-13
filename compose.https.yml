@@ -2,6 +2,9 @@ services:
   app:
     environment:
       COOKIE_SECURE: "true"
+      PORTFOLIO_ORIGIN: https://${DOMAIN:?Set DOMAIN}
+      PORTFOLIO_REQUIRE_MFA: "true"
+      PORTFOLIO_SECURITY_KEY: ${PORTFOLIO_SECURITY_KEY:?Set a persistent base64 32-byte key}
   gateway:
     image: caddy:2-alpine
     restart: unless-stopped

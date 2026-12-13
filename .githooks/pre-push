@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+if command -v python3 >/dev/null 2>&1; then
+  exec python3 infra/scan_secrets.py --pre-push
+fi
+exec python infra/scan_secrets.py --pre-push

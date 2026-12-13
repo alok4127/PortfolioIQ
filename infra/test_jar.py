@@ -1,3 +1,4 @@
+import base64
 """Start the packaged app on an ephemeral port and verify it against an empty database."""
 import os
 from pathlib import Path
@@ -14,7 +15,7 @@ def verify():
     root = Path(__file__).resolve().parents[1]
     jar = root / "backend/target/portfolioiq-1.0.0-exec.jar"
     java = str(Path(os.environ["JAVA_HOME"]) / "bin/java") if "JAVA_HOME" in os.environ else "java"
-    env = dict(os.environ, PORT="0", BIND_ADDRESS="127.0.0.1", ALPHA_VANTAGE_API_KEY="",
+    env = dict(os.environ, PORTFOLIO_SECURITY_KEY=base64.b64encode(os.urandom(32)).decode(), PORTFOLIO_ALERT_URL="", PORTFOLIO_ALERT_TOKEN="", PORTFOLIO_REQUIRE_MFA="false", PORTFOLIO_ORIGIN="", PORT="0", BIND_ADDRESS="127.0.0.1", ALPHA_VANTAGE_API_KEY="",
                ALPACA_API_KEY="", ALPACA_API_SECRET="", COOKIE_SECURE="false",
                DATABASE_URL="jdbc:h2:mem:smoke;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;NON_KEYWORDS=DAY")
     (root / ".local").mkdir(exist_ok=True)
@@ -36,7 +37,10 @@ def verify():
                 else:
                     raise RuntimeError(log.read_text(errors="replace")[-3000:])
                 main(base)
-                if len(sys.argv) > 1:
+                if len(sys.argv) > 1 and sys.argv[1] == "--browser":
+                    subprocess.run(["node",str(root / "infra/browser_check.mjs"),sys.argv[2],str(Path(temp)/"profile"),
+                                    base.replace("127.0.0.1","localhost"),str(root/".local/visual")],check=True,timeout=120)
+                elif len(sys.argv) > 1:
                     screenshot = Path(temp) / "overview.png"
                     subprocess.run([sys.argv[1], "--headless", "--disable-gpu", "--no-first-run",
                                     "--user-data-dir=" + str(Path(temp) / "browser"), "--window-size=1440,1080",

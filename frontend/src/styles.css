@@ -1,23 +1,23 @@
 :root {
   color-scheme: light;
-  --bg: #f4f0e9; --surface: #fffdf8; --text: #31272a;
+  --bg: #F7F3EC; --surface: #fffdf8; --text: #31272a;
   --sub: #52464a; --muted: #675b5f; --line: #d9cfc6;
   --blue: #773c4b; --teal: #575d3f; --tint: #f0e4e7;
   --pos: #286349; --neg: #a4362e;
-  --rail: #f1ebe2; --rail-text: #251e20; --rail-muted: #514448;
-  --rail-link: #31272a; --rail-hover: #e5d3d7; --rail-active: #48212c;
-  --rail-accent: #773c4b; --rail-line: #d6cbbf; --rail-avatar: #e0d0d3;
+  --rail: #38232B; --rail-text: #fff7ec; --rail-muted: #d3bfc5;
+  --rail-link: #f0e3df; --rail-hover: #543640; --rail-active: #fff7ec;
+  --rail-accent: #B58A50; --rail-line: #72515d; --rail-avatar: #543640;
   --allocation-1: #773c4b; --allocation-2: #a57646; --allocation-3: #657051;
   --allocation-4: #536877; --allocation-5: #b29059; --allocation-6: #8b6b80;
  --serif:Georgia,'Times New Roman',serif;--mono:Consolas,'Courier New',monospace;
 }
 html[data-theme=dark]{
- --bg:#111613;--surface:#191f1b;--text:#f4f1e6;--sub:#c6c9bf;--muted:#abb6aa;
- --line:#38433b;--blue:#93d5b9;--teal:#ecac77;--tint:#253c32;--pos:#88d7ae;--neg:#ff9986;color-scheme:dark;
- --rail:#142820;--rail-text:#f7f4eb;--rail-muted:#a4b6ab;--rail-link:#dae3dc;
- --rail-hover:#284438;--rail-active:#fff;--rail-accent:#edab76;--rail-line:#ffffff24;--rail-avatar:#31483d;
- --allocation-1:#226654;--allocation-2:#c17847;--allocation-3:#788d72;
- --allocation-4:#545e72;--allocation-5:#cfab69;--allocation-6:#8b625a;
+ --bg:#211c1d;--surface:#2b2426;--text:#f7eee6;--sub:#d7c8c7;--muted:#c0adad;
+ --line:#59474c;--blue:#dda9b4;--teal:#d8b47a;--tint:#493440;--pos:#a4d4af;--neg:#ff9986;color-scheme:dark;
+ --rail:#38232B;--rail-text:#fff7ec;--rail-muted:#d3bfc5;--rail-link:#f0e3df;
+ --rail-hover:#543640;--rail-active:#fff7ec;--rail-accent:#B58A50;--rail-line:#72515d;--rail-avatar:#543640;
+ --allocation-1:#dda9b4;--allocation-2:#c79e65;--allocation-3:#a4b58a;
+ --allocation-4:#8fa6b7;--allocation-5:#dfc17d;--allocation-6:#b69ab1;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px Inter,'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
@@ -219,8 +219,8 @@ button.primary:hover svg{transform:translateY(2px)}
 .seg button.selected,.seg button:hover{box-shadow:none;background:var(--tint);color:var(--blue)}
 .seg button.selected{box-shadow:inset 0 -2px var(--blue)}
 .chart{height:265px}
-.chart .recharts-area,.chart .recharts-line{animation:trace .65s cubic-bezier(.22,.68,.38,1)}
-@keyframes trace{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+.chart .recharts-area,.chart .recharts-line{animation:chartEnter .28s ease-out}
+@keyframes chartEnter{from{opacity:.72}to{opacity:1}}
 dialog[open]{animation:enter .2s ease-out;border-radius:4px}
 .weights button{padding:8px 2px;background:transparent}
 .weights button:disabled:hover{background:none;filter:none}
@@ -300,3 +300,15 @@ dialog::backdrop { background: #101813a0 }
 .chartData summary { cursor: pointer; width: fit-content; padding: 5px 0 }
 .chartData .tableScroll { max-height: 260px; margin-top: 8px }
 .chartData th { position: sticky; top: 0 }
+
+/* Account security and navigation */
+.navList a.active { font-weight: 650; box-shadow: inset 3px 0 var(--rail-accent); }
+aside :focus-visible { outline-color: #e3c48c; }
+.account button { color: #e3c48c; }
+.securitySettings form { max-width: 440px; margin-top: 12px; }
+.setupKey, .recoveryCodes code { font-family: var(--mono); overflow-wrap: anywhere; user-select: all; }
+.setupKey { display: block; margin: 12px 0; padding: 10px; border: 1px solid var(--line); }
+.securityEvents, .recoveryCodes ul { list-style: none; padding: 0; }
+.securityEvents li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding: 8px 0; }
+.recoveryCodes li { margin: 8px 0; }
+.securitySettings button { max-width: 100%; }
