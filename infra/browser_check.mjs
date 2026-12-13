@@ -60,6 +60,26 @@ try {
       true,true,true,width<=800,true], 'Layout at '+width+'px: '+JSON.stringify(actual))
     const shot=await send('Page.captureScreenshot',{format:'png'})
     await writeFile(join(artifacts,'overview-'+width+'.png'),Buffer.from(shot.data,'base64'))
+    // Sample the rendered PNG, so a blank SVG or a fully transparent animation fails.
+    const pixels=await run(`(async()=>{
+      const img=new Image()
+      img.src='data:image/png;base64,'+${JSON.stringify(shot.data)}
+      await img.decode()
+      const canvas=document.createElement('canvas')
+      canvas.width=img.width;canvas.height=img.height
+      const ctx=canvas.getContext('2d')
+      ctx.drawImage(img,0,0)
+      const box=document.querySelector('.chart').getBoundingClientRect()
+      const data=ctx.getImageData(box.x+55,box.y,box.width-70,Math.min(box.height,img.height-box.y)).data
+      let portfolio=0,benchmark=0
+      for(let i=0;i<data.length;i+=4){
+        const [r,g,b]=[data[i],data[i+1],data[i+2]]
+        if(Math.abs(r-119)+Math.abs(g-60)+Math.abs(b-75)<50)portfolio++
+        if(Math.abs(r-87)+Math.abs(g-93)+Math.abs(b-63)<50)benchmark++
+      }
+      return [portfolio,benchmark]
+    })()`)
+    assert(pixels[0]>20&&pixels[1]>8,'Missing chart colours at '+width+': '+pixels)
     if(width<=800) {
       await run("document.querySelector('.menu').click()")
       await wait(()=>run("document.querySelector('aside').contains(document.activeElement)&&document.querySelector('main').inert"),'drawer focus')

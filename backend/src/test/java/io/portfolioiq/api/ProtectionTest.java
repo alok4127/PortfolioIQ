@@ -53,6 +53,17 @@ class ProtectionTest {
         assertEquals(token,db.queryForObject("select private_payload from snapshot",String.class));
     }
 
+    @Test void incorrectLegacyMfaKeyStopsMigrationWithoutChangingPrivateData() throws Exception {
+        seed();
+        var original = new Authenticator(key,false);
+        db.update("update account set mfa_secret=? where id=1",original.encrypt(1,original.newSecret()));
+        assertThrows(IllegalStateException.class,()->new PrivateRecords(db,json,tx,Base64.getEncoder().encodeToString(new byte[32])));
+        assertEquals("Private savings",db.queryForObject("select name from portfolio",String.class));
+        assertEquals(0,db.queryForObject("select count(*) from vault_check",Integer.class));
+        new PrivateRecords(db,json,tx,key);
+        assertEquals(1,db.queryForObject("select count(*) from holding where private_data is not null",Integer.class));
+    }
+
     @Test void safeWebhookRetriesWithoutContactingAnExternalService() {
         seed();
         assertThrows(IllegalStateException.class,()->new SecurityAlerts(db,tx,json,"http://example.invalid/alerts","test"));

@@ -152,6 +152,10 @@ public class SessionApi {
         return step >= 0 && db.update("update account set mfa_last_step=? where id=? and mfa_last_step<?", step, id, step) == 1;
     }
 
+    void establishPasskey(HttpServletRequest req, Map<String,Object> row) {
+        establish(req,row,authenticator.required && row.get("mfa_secret")==null);
+    }
+
     void establish(HttpServletRequest req, Map<String,Object> row, boolean pending) {
         var previous = req.getSession(false);
         if (previous != null) previous.invalidate();
@@ -230,7 +234,10 @@ public class SessionApi {
         if (!authenticator.configured()) throw bad("Authenticator encryption requires a configured server key");
         var row = account(id);
         if (row.get("mfa_secret") != null && !Boolean.TRUE.equals(r.getSession(false).getAttribute("recoverySignIn"))) throw bad("Authenticator already enrolled");
-        if (!verifyPassword(row, proof.password())) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid password");
+        if (!verifyPassword(row, proof.password())) {
+            event(id, "Failed authenticator setup");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid password");
+        }
         var secret = authenticator.newSecret();
         var session = r.getSession(false);
         session.setAttribute("enrollmentSecret", secret);

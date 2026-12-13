@@ -1,5 +1,5 @@
-import base64
 """Start the packaged app on an ephemeral port and verify it against an empty database."""
+import base64
 import os
 from pathlib import Path
 import re

@@ -7,18 +7,30 @@ PortfolioIQ is a research workspace using teaching data by default. The followin
 - New accounts use PBKDF2-HMAC-SHA256 with 600,000 iterations and random salts. Existing 310,000-iteration accounts upgrade on successful authentication. The V3 Flyway migration is additive.
 - Authenticator MFA uses a 30-second TOTP, replay prevention, AES-GCM encrypted enrollment secrets, and eight random single-use recovery codes stored as hashes. The HTTPS Compose profile requires MFA enrollment before private access. A recovery-code sign-in can replace an authenticator.
 - The session is regenerated on login and enrollment. A server-side session version revokes other sessions, including after authenticator replacement. A 15-minute inactivity limit and eight-hour absolute expiration are checked on the server; background polling does not renew activity.
-- Recent identity verification is required for private CSV reports. Recovery-code users can replace the authenticator before further reauthentication. Wait for a fresh authenticator code when a previous code has already been used.
+- Recent identity verification is required for private CSV reports and snapshot downloads. Recovery-code users can replace the authenticator before further reauthentication. Wait for a fresh authenticator code when a previous code has already been used.
 - Security activity records sign-ins, failures, identity confirmation, recovery use, enrollment, revocation and logout. Portfolio changes and exports continue to use the portfolio audit log. This is an operational history, not an independently tamper-proof audit system.
 
 ## Required hosted configuration
 
-Set a stable 32-byte random key encoded as base64 using a secret manager. The local Windows launcher keeps its generated key in data/security.key. Restrict access to the data and key directories and keep a separately protected key backup. Losing the key makes stored authenticator secrets unusable. The HTTPS overlay requires COOKIE_SECURE and MFA; use it only with an actual TLS hostname. Keep one application instance until session and throttling state are distributed.
+Set a stable 32-byte random key encoded as base64 using a secret manager. The local Windows launcher keeps its generated key in data/security.key. Restrict access to the data and key directories and keep a separately protected key backup. Losing the key makes private records and stored authenticator secrets unusable. The HTTPS overlay requires COOKIE_SECURE and MFA; use it only with an actual TLS hostname. Keep one application instance until session and throttling state are distributed.
 
-Use a PostgreSQL deployment with encrypted storage and independently managed backup keys. Database field-level encryption for holdings, investment records and audit details is not implemented. Existing local H2 files remain in their original format. Do not enable H2 CIPHER=AES on an existing unencrypted file without a separately tested offline conversion and backup.
+### Private records and upgrades
+
+Use a dedicated PostgreSQL database with encrypted storage, encrypted backups, and independently protected backup keys. Use separate production and test credentials and databases. The public historical demo is read-only and remains separate from private records.
+
+V4 adds encrypted fields. Before the first run, stop writers and back up the previous database and its existing security key separately. The application migrates legacy private rows in a transaction after Flyway and checks a stored key proof on each restart. It protects names, position symbols, quantities, acquisition costs and dates, trade details, snapshot contents, and portfolio audit details with AES-256-GCM and random nonces. Context binds each record to its type and portfolio. Per-portfolio keyed symbol tags allow uniqueness checks. IDs, timestamps, account names, currency, benchmark, event types, counts and fingerprints remain queryable metadata. Historical backup files, database logs and old disk pages also need storage-level protection.
+
+Verify sign-in, valuation, a snapshot and write readiness before reopening service. If migration fails, keep the database and logs protected. Check the original key. Roll back by restoring the pre-upgrade backup into a separate database with its matching app version. Never run a pre-V4 writer on migrated data. Do not replace the security key to rotate it without a tested re-encryption procedure.
+
+### Passkeys and alerts
+
+The passkey profile accepts only discoverable ES256 credentials with user verification and none attestation. It validates the exact origin, relying-party hash, challenge, credential binding, flags, P-256 key and signatures. Challenges expire after two minutes and are consumed once. The server accepts the launcher origin on localhost. Hosted installations set PORTFOLIO_ORIGIN to an exact HTTPS origin without a trailing slash, automatically populated by the HTTPS overlay. Passkeys are specific to the relying-party domain. Keep password and authenticator access for sensitive actions.
+
+Set PORTFOLIO_ALERT_URL and PORTFOLIO_ALERT_TOKEN in the server secret store to enable the private webhook. An empty URL disables outbound delivery. A configured receiver must accept HTTPS POST with bearer authorization, deduplicate the Idempotency-Key header, and return a 2xx status. The JSON body contains eventId, accountId, event and occurredAt only. Failed verification, recovery use, authenticator enrollment and passkey changes are queued transactionally. Delivery retries after one minute with exponential backoff capped at an hour. Redirects are disabled. Monitor pending rows in alert_delivery and protect the receiver. Only events recorded while delivery is configured enter this queue.
 
 Settings lists active sessions by browser family, operating system and last activity. These labels are inferred from the browser and do not prove device identity. A user can revoke one session or all other sessions. Failed verification and recovery-code use trigger an in-app warning. Device tracking is tied to the single application instance.
 
-Passkey registration and authentication, external suspicious-login notification delivery, managed key rotation, independent security review, and production monitoring are remaining deployment work. Do not use this deployment with private financial information before these controls and the deployment have been assessed.
+Keep production monitoring and key lifecycle management in place. Arrange an independent review of authentication, cryptography and deployment controls before processing real customer records. Audit history is operational and accessible in pages of 100. An administrator with database access can still alter or delete history. Forward events to independent storage if immutable retention is required.
 
 ## Database availability
 
@@ -42,4 +54,4 @@ For a recovery drill, create an isolated, empty PostgreSQL database with no prod
 
 ## Market data
 
-The historical fixture is labelled as sample data. Equity quotes display the IEX observation timestamp, and missing credentials or failed refreshes remain visible. The actual provider response must be verified using your own entitlement and server-side credentials; the API tests use fixtures and do not certify a live feed.
+The historical fixture is labelled as sample data. Equity quotes display the IEX observation timestamp, and missing credentials or failed refreshes remain visible. Tests use sample IEX responses, including malformed, partial and future-dated quotes. To verify a live feed, configure server-only credentials and compare symbol, timestamp and price against an entitled observation. The quote panel keeps previous observations on refresh failure and labels them as cached.

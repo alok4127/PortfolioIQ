@@ -62,6 +62,35 @@ class PortfolioWorkflowTest {
         var report = mvc.perform(get(root + "/report").session(session)).andExpect(status().isOk()).andReturn();
         assertTrue(report.getResponse().getContentAsString().contains("CASH-USD"));
         mvc.perform(get(root + "/report")).andExpect(status().isNotFound());
+        long sid=read(session,root + "/snapshots").get(0).get("id").asLong();
+        session.setAttribute("authenticatedAt", System.currentTimeMillis()-600000L);
+        mvc.perform(get(root+"/snapshots/"+sid).session(session)).andExpect(status().isForbidden());
+        write(session,"/api/session/reauth",Map.of("password","local-test-password"));
+        assertEquals(1000,read(session,root+"/snapshots/"+sid).at("/valuation/total").intValue());
+    }
+
+    @Test void cursorHistoryRetainsOlderEntriesAndOwnerBoundaries() throws Exception {
+        var registration=mvc.perform(post("/api/session/register").header("X-PortfolioIQ","1")
+                .contentType("application/json").content(mapper.writeValueAsBytes(Map.of("username","history_user","password","history-test-password"))))
+                .andExpect(status().isOk()).andReturn();
+        var session=(MockHttpSession) registration.getRequest().getSession(false);
+        var pid=write(session,"/api/portfolios",Map.of("name","Archive","currency","USD","benchmark","IQ100")).get("id").asLong();
+        var root="/api/portfolios/"+pid;
+        var owner=db.queryForObject("select owner_id from portfolio where id=?",Long.class,pid);
+        for(int i=0;i<155;i++){
+            db.update("insert into account_event(account_id,event) values(?,?)",owner,"Login "+i);
+            read(session,root);
+        }
+        for(String path:java.util.List.of(root+"/audit","/api/session/activity")){
+            var first=read(session,path);
+            assertEquals(100,first.size());
+            var cursor=first.get(99).get("id").asLong();
+            var older=read(session,path+"?before="+cursor);
+            assertEquals(path.endsWith("audit")?57:56,older.size());
+            for(var entry:older)assertTrue(entry.get("id").asLong()<cursor);
+        }
+        mvc.perform(get(root+"/audit")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/session/activity")).andExpect(status().isUnauthorized());
     }
 
     @Test void legacyPasswordMfaRecoveryAndSessionRevocation() throws Exception {

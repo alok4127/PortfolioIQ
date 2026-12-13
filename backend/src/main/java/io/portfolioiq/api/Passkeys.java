@@ -112,7 +112,7 @@ class Passkeys {
         }
         if(db.update("update passkey set sign_count=? where credential=? and account_id=? and sign_count=?",
                 result.count(),credential.id(),id,previous)!=1) throw rejected();
-        sessions.establish(req,account,false);
+        sessions.establishPasskey(req,account);
         sessions.event(id,"Signed in with passkey");
         return sessions.state(req);
     }

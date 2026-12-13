@@ -1,5 +1,5 @@
-import base64
 """Verify actual persistence, forced restart and restoration using disposable H2 files."""
+import base64
 import os
 from pathlib import Path
 import re
@@ -26,7 +26,7 @@ def start(directory, log_name):
     log = directory / log_name
     env = dict(os.environ, PORTFOLIO_SECURITY_KEY=TEST_KEY, PORTFOLIO_ALERT_URL="", PORTFOLIO_ALERT_TOKEN="", PORT="0", BIND_ADDRESS="127.0.0.1", COOKIE_SECURE="false",
                ALPHA_VANTAGE_API_KEY="", ALPACA_API_KEY="", ALPACA_API_SECRET="",
-               PORTFOLIO_REQUIRE_MFA="false", 
+               PORTFOLIO_REQUIRE_MFA="false",
                DATABASE_URL="jdbc:h2:workspace:./workspace;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;NON_KEYWORDS=DAY;WRITE_DELAY=0")
     with log.open("wb") as output:
         server = subprocess.Popen([JAVA, "-jar", str(JAR)], cwd=directory, env=env,

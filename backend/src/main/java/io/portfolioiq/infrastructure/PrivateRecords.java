@@ -36,8 +36,11 @@ public class PrivateRecords {
         derive.init(new SecretKeySpec(master, "HmacSHA256"));
         encryption = new SecretKeySpec(derive.doFinal(bytes("PortfolioIQ/records/v1")), "AES");
         index = new SecretKeySpec(derive.doFinal(bytes("PortfolioIQ/index/v1")), "HmacSHA256");
-        Arrays.fill(master, (byte)0);
-        tx.executeWithoutResult(status -> migrate());
+        try {
+            tx.executeWithoutResult(status -> migrate(master));
+        } finally {
+            Arrays.fill(master, (byte)0);
+        }
     }
 
     private static byte[] bytes(String value) { return value.getBytes(StandardCharsets.UTF_8); }
@@ -116,9 +119,11 @@ public class PrivateRecords {
     }
 
     // Runs after Flyway and before the API is available. Transactions preserve legacy rows on failure.
-    private void migrate() {
+    private void migrate(byte[] master) {
         var proofs = db.queryForList("select proof from vault_check where id=1", String.class);
         if (proofs.isEmpty()) {
+            for (var account : db.queryForList("select id,mfa_secret from account where mfa_secret is not null"))
+                io.portfolioiq.api.Authenticator.verifyLegacyKey(master,((Number)account.get("id")).longValue(),(String)account.get("mfa_secret"));
             if (db.queryForObject("select count(*) from portfolio where private_name is not null", Long.class) != 0)
                 throw new IllegalStateException("Missing encryption verification record");
             db.update("insert into vault_check(id,proof) values(1,?)", seal("check", "PortfolioIQ"));

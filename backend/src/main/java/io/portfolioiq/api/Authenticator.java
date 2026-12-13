@@ -15,7 +15,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 
 @Component
-class Authenticator {
+public class Authenticator {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     private final byte[] key;
@@ -27,6 +27,15 @@ class Authenticator {
         key = encoded.isBlank() ? null : Base64.getDecoder().decode(encoded);
         if (key != null && key.length != 32) throw new IllegalStateException("PORTFOLIO_SECURITY_KEY must be 32 bytes in base64");
         if (required && key == null) throw new IllegalStateException("MFA enforcement requires PORTFOLIO_SECURITY_KEY");
+    }
+
+    public static void verifyLegacyKey(byte[] master,long account,String token) {
+        try {
+            var original = new Authenticator(Base64.getEncoder().encodeToString(master),false);
+            original.decrypt(account,token);
+        } catch (Exception mismatch) {
+            throw new IllegalStateException("Existing authenticator could not be opened. Restore the original encryption key.");
+        }
     }
 
     boolean configured() { return key != null; }

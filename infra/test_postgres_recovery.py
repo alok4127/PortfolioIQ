@@ -37,7 +37,9 @@ def verify(base, command):
         with tempfile.TemporaryDirectory(prefix="piq-drill-") as directory:
             recipient=os.environ["BACKUP_TEST_RECIPIENT"]
             archive=backup(recipient,Path(directory),command)
-            if archive.read_bytes()[:5]==b"PGDMP":
+            with archive.open("rb") as encrypted:
+                header=encrypted.read(5)
+            if header==b"PGDMP":
                 raise RuntimeError("Expected encrypted archive")
             decrypt=subprocess.Popen(["gpg","--batch","--decrypt",str(archive)],stdout=subprocess.PIPE)
             try:
