@@ -22,12 +22,15 @@ TEST_KEY = base64.b64encode(os.urandom(32)).decode()
 class WriteUnavailable(RuntimeError):
     pass
 
-def start(directory, log_name):
+def start(directory, log_name, *, test_receiver=None):
     log = directory / log_name
     env = dict(os.environ, PORTFOLIO_SECURITY_KEY=TEST_KEY, PORTFOLIO_ALERT_URL="", PORTFOLIO_ALERT_TOKEN="", PORT="0", BIND_ADDRESS="127.0.0.1", COOKIE_SECURE="false",
                ALPHA_VANTAGE_API_KEY="", ALPACA_API_KEY="", ALPACA_API_SECRET="",
                PORTFOLIO_REQUIRE_MFA="false",
                DATABASE_URL="jdbc:h2:workspace:./workspace;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;NON_KEYWORDS=DAY;WRITE_DELAY=0")
+    if test_receiver is not None:
+        port, token = test_receiver
+        env.update(PORTFOLIO_ALERT_URL=f"https://127.0.0.1:{int(port)}/events", PORTFOLIO_ALERT_TOKEN=token)
     with log.open("wb") as output:
         server = subprocess.Popen([JAVA, "-jar", str(JAR)], cwd=directory, env=env,
                                   stdout=output, stderr=subprocess.STDOUT)
@@ -80,6 +83,10 @@ def verify():
             pid = user("/api/portfolios", config)["id"]
             value = user(f"/api/portfolios/{pid}/valuation")["total"]
             stop(server, forced=True)
+            # Simulate the next day's launch without modifying the original archive.
+            backups = directory / "data" / "backups"
+            initial = next(backups.glob("*.piq"))
+            initial.rename(directory / "initial.piq")
             with (directory / "workspace.mv.db").open("r+b"):
                 pass # establish OS-level write access before opening H2
             try:
@@ -109,6 +116,25 @@ def verify():
             assert any(row["name"] == "After restart" for row in user("/api/portfolios"))
             user("/api/portfolios", dict(config, name="After restore"))
             print("PASS: separate backup restored and accepted a new write", flush=True)
+            stop(server)
+            encrypted = next(backups.glob("*.piq"))
+            assert username.encode() not in encrypted.read_bytes()
+            destination = directory / "recovered"
+            def recover(key, target):
+                return subprocess.run([JAVA, "-jar", str(JAR), "--restore-local", str(encrypted), str(target)],
+                                      cwd=directory, env=dict(os.environ, PORTFOLIO_SECURITY_KEY=key),
+                                      capture_output=True, text=True, timeout=45)
+            invalid = recover(base64.b64encode(os.urandom(32)).decode(), destination)
+            assert invalid.returncode != 0 and not destination.exists()
+            result = recover(TEST_KEY, destination)
+            assert result.returncode == 0, result.stderr[-900:]
+            assert recover(TEST_KEY, destination).returncode != 0
+            server, base = start(destination, "restored-encrypted.log")
+            user = client(base)
+            assert user("/api/session/login", credentials)["signedIn"]
+            assert user(f"/api/portfolios/{pid}/valuation")["total"] == value
+            user("/api/portfolios", dict(config, name="New encrypted restore write"))
+            print("PASS: scheduled local archive restored, rejected wrong key and refused overwrite", flush=True)
         finally:
             stop(server)
 

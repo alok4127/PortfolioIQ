@@ -11,7 +11,7 @@ SECRET = re.compile(rb"""(?mx)
     |(?:postgres(?:ql)?|https?)://[^/\s:@]+:[^/\s@]+@
     |^\s*(?:export\s+)?(?:PORTFOLIO_SECURITY_KEY|PORTFOLIO_ALERT_TOKEN|ALPACA_API_(?:KEY|SECRET)|ALPHA_VANTAGE_API_KEY|POSTGRES_PASSWORD)[ \t]*=[ \t]*["']?[^\s$"']{6,}
     """)
-BLOCKED = re.compile(r"(^|/)(?:\.env(?:\..+)?|data/.*|security\.key|[^/]+\.(?:mv\.db|pem|p12|pfx|gpg|dump|zip))$",re.I)
+BLOCKED = re.compile(r"(^|/)(?:\.env(?:\..+)?|data/.*|security\.key|[^/]+\.(?:mv\.db|pem|p12|pfx|gpg|dump|zip|piq|partial|trace\.db))$",re.I)
 
 def scan(name, data):
     if (BLOCKED.search(name) and Path(name).name != ".env.example") or SECRET.search(data):

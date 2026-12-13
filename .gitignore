@@ -6,6 +6,10 @@ data/
 .env
 *.log
 *.zip
+*.piq
+*.mv.db
+*.trace.db
+*.partial
 *.tsbuildinfo
 playwright-report/
 test-results/

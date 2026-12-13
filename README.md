@@ -16,7 +16,7 @@ Open **http://localhost:8090/overview** after Spring reports that it has started
 
 **Before upgrading a previous installation**, stop the application, make a protected offline backup of the database and preserve its original key separately. The first startup migrates private records to encrypted storage. Restoring the pre-upgrade backup is the rollback procedure. A lost key prevents recovery of encrypted records.
 
-Local data persists under `data/`. Run one local server per H2 database file. If another copy is running, open its dashboard or close its terminal before restarting. For containers, use PostgreSQL.
+Local data persists under `data/`. The local app creates one authenticated encrypted backup per day in `data/backups/` on startup or at 02:30 local time while running. Keep the original key separately. See [local recovery](docs/security.md#local-encrypted-backups) before restoring. Run one local server per H2 database file. If another copy is running, open its dashboard or close its terminal before restarting. For containers, use PostgreSQL.
 
 ## Try the full demo
 
@@ -69,6 +69,8 @@ npm run build --prefix frontend
 mvn -B -f backend/pom.xml verify
 python infra/test_jar.py
 python infra/test_recovery.py
+python infra/test_webhook.py
+python infra/test_verify_host.py
 ```
 
 The packaged HTTP test starts a disposable database, registers two users, tests cross-account denial, checks atomic imports and known fixture valuations, books a trade, verifies snapshot history and exports a report. GitHub Actions also runs the HTTP checks against a fresh PostgreSQL Compose deployment. The HTTP test creates accounts and portfolios, so use a disposable deployment for that check.
