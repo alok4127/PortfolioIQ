@@ -22,15 +22,33 @@ function App(){const path=useLocation().pathname,go=useNavigate(),qc=useQueryCli
  useEffect(()=>{const mq=matchMedia('(prefers-color-scheme: dark)');function apply(){document.documentElement.dataset.theme=theme==='system'?(mq.matches?'dark':'light'):theme}apply();mq.addEventListener('change',apply);localStorage.setItem('theme',theme);return()=>mq.removeEventListener('change',apply)},[theme])
  useEffect(()=>{document.documentElement.dataset.motion=motion?'off':'on';localStorage.setItem('motion',motion?'off':'on')},[motion])
  const account=useQuery({queryKey:['session'],queryFn:()=>api<Account>('session'),refetchInterval:30000}),list=useQuery({queryKey:['portfolios'],queryFn:()=>api<Portfolio[]>('portfolios')})
+ const [verifyAfter,setVerifyAfter]=useState(0)
+ const [offline,setOffline]=useState(!navigator.onLine)
+ useEffect(()=>{
+   function handleNetworkChange(){
+     setOffline(!navigator.onLine)
+     if(navigator.onLine) {
+       setVerifyAfter(Date.now())
+       void qc.invalidateQueries()
+     }
+   }
+   window.addEventListener('online',handleNetworkChange)
+   window.addEventListener('offline',handleNetworkChange)
+   return ()=>{
+     window.removeEventListener('online',handleNetworkChange)
+     window.removeEventListener('offline',handleNetworkChange)
+   }
+ },[qc])
  const [reviewed,setReviewed]=useState(Number(sessionStorage.getItem('reviewedAlert')||0))
  const alert=account.data?.securityAlert||0
- const visiblePortfolios=list.data?.filter(x=>account.data?.signedIn||x.owner_id===null)
+ const locked=Boolean((account.data?.signedIn || account.data?.enrollmentRequired) && (offline || account.isError || account.dataUpdatedAt < verifyAfter))
+ const visiblePortfolios=locked ? [] : list.data?.filter(x=>account.data?.signedIn||x.owner_id===null)
  const deep=path.match(/^\/portfolios\/(\d+)$/),p=visiblePortfolios?.find(x=>x.id===(deep?Number(deep[1]):selection))||visiblePortfolios?.[0]
  const id=p?.id,root='portfolios/'+id+'/',full=useQuery({queryKey:['valuation',id],queryFn:()=>api<View>(root+'valuation'),enabled:!!id, refetchInterval:60000})
  const last=full.data?.series.at(-1)?.day||'',since=periodStart(last,range)
  const showPerformance = Boolean(deep) || ['/', '/overview', '/analytics/performance', '/analytics/risk'].includes(path)
  const ranged=useQuery({queryKey:['range',id,last,range],queryFn:()=>api<View>(root+'performance?from='+since),enabled:Boolean(id&&since&&showPerformance),refetchInterval:60000})
- const v=showPerformance&&since?ranged.data??full.data:full.data
+ const v=locked ? undefined : showPerformance&&since?ranged.data??full.data:full.data
  useEffect(()=>{window.scrollTo(0,0);setDrill('');setFilter('')},[path,id])
  useEffect(()=>{
    if (!mobile) return
@@ -70,12 +88,15 @@ function App(){const path=useLocation().pathname,go=useNavigate(),qc=useQueryCli
  },[account.data?.signedIn,qc])
  useEffect(()=>{
    if (account.data?.signedIn===false) {
+     setEditing(undefined)
+     setExportPath('')
+     if (!account.data.enrollmentRequired) setModal(current=>current==='auth'?current:'')
      qc.removeQueries({predicate:q=>['audit','snapshots','trades','imports','history','passkeys','devices'].includes(String(q.queryKey[0])) || (['valuation','range'].includes(String(q.queryKey[0])) && list.data?.some(p=>p.id===q.queryKey[1]&&p.owner_id!==null)===true)})
      void qc.invalidateQueries({queryKey:['portfolios']})
    }
- },[account.data?.signedIn,qc])
+ },[account.data?.signedIn,account.data?.enrollmentRequired,qc])
  const detail=!!deep,page=detail?'Overview':nav.find(n=>n[1]===path)?.[0]||'Overview'
- const market=useQuery({queryKey:['market'],queryFn:()=>api('market-data'),enabled:page==='Market data'||page==='Settings'})
+ const market=useQuery({queryKey:['market'],queryFn:()=>api('market-data'),enabled:page==='Market data'||page==='Settings',refetchInterval:60000})
  const [exportPath,setExportPath]=useState('')
  function confirmExport(path:string){setExportPath(path);setModal('export')}
  const snaps=useQuery({queryKey:['snapshots',id],queryFn:()=>api<any[]>(root+'snapshots'),enabled:page==='Reports'&&!!id})
@@ -88,12 +109,21 @@ function App(){const path=useLocation().pathname,go=useNavigate(),qc=useQueryCli
  return <div className="workspace"><a className="skipLink" href="#workspace-content">Skip to content</a><aside id="workspace-navigation" role={mobile?'dialog':undefined} aria-modal={mobile||undefined} aria-label="Workspace navigation" className={mobile?'open':''}><div className="brand">PortfolioIQ</div><nav className="navList" aria-label="Workspace">{nav.map(([label,url,Icon],i)=><React.Fragment key={url}>{[0,3,6].includes(i)&&<h5>{i===0?'Workspace':i===3?'Analytics':'Data & tools'}</h5>}<Link to={url} onClick={()=>{setMobile(false);setNotice('')}} aria-current={label===page?'page':undefined} className={label===page?'active':''}><Icon size={17}/>{label}</Link></React.Fragment>)}</nav><div className="account"><div className="avatar">{(account.data?.username||'D').slice(0,1).toUpperCase()}</div><div><b>{account.data?.username||'Demo visitor'}</b><button onClick={async()=>{if(account.data?.signedIn){await api('session/logout','POST');setMobile(false);qc.clear();select(0);go('/overview')}else {setMobile(false);setModal(account.data?.enrollmentRequired?'security':'auth')}}}>{account.data?.signedIn?'Sign out':'Sign in / register'}</button></div></div></aside>
   {mobile&&<button className="scrim" aria-label="Close navigation" onClick={()=>setMobile(false)}/>}
  <main id="workspace-content" tabIndex={-1}><header><button className="menu" aria-controls="workspace-navigation" aria-expanded={mobile} aria-label="Toggle navigation" onClick={()=>setMobile(!mobile)}><PanelLeft size={18}/></button><span>Workspace</span><ChevronRight size={13}/><b>{page}</b><select aria-label="Active portfolio" value={id||''} onChange={e=>{select(Number(e.target.value));setRange('ALL');if(detail)go('/portfolios/'+e.target.value)}}>{visiblePortfolios?.map(x=><option key={x.id} value={x.id}>{x.name} · {x.currency}</option>)}</select><button className="themeSwitch" aria-label="Toggle light and dark theme" onClick={()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark')}><Sun size={17}/><Moon size={17}/></button></header><article key={path}>
+ {offline && <div className="panel content" role="status">
+   {locked ? 'Offline. Reconnect to verify your session and view private portfolios.' : 'Offline. Market updates are paused. Previously loaded values may be out of date.'}
+ </div>}
+ {locked&&!offline&&!account.isError&&<p role="status">Verifying session…</p>}
+ {!offline && (account.isError||list.isError||full.isError) && <div className="panel content" role="alert">
+   {locked ? 'Session verification failed. Private data is hidden.' : 'Workspace refresh failed. Previously loaded values may be out of date.'}
+   {' '}<button onClick={refresh}>Retry connection</button>
+ </div>}
  {alert>0&&alert!==reviewed&&<div role="status" className="panel content">
    A verification attempt failed or a recovery code was used. <Link to="/settings">Review account activity</Link>{' '}
    <button onClick={()=>{sessionStorage.setItem('reviewedAlert',String(alert));setReviewed(alert)}}>Dismiss</button>
  </div>}<Suspense fallback={<div className="panel content" role="status">Loading charts…</div>}><div className="pageHead"><div><h1>{title}</h1>{page!=='Overview'&&<p>{titles[page]}</p>}</div>{p&&<button className="primary" onClick={()=>page==='Holdings'?change():page==='Portfolios'?create():p.owner_id?confirmExport(root+'report'):window.location.assign('/api/'+root+'report')}>{page==='Holdings'||page==='Portfolios'?<Plus size={16}/>:<Download size={16}/>} {page==='Holdings'?'Add holding':page==='Portfolios'?'New portfolio':'Export report'}</button>}</div>
  {page==='Market data'&&<MarketWatch holdings={v?.holdings||[]}/>}
- {(!p||!v)&&<div className="panel content" role="status">{list.isError||full.isError||ranged.isError?<button onClick={refresh}>Unable to load portfolio. Retry</button>:'Loading portfolio…'}</div>}
+ {!offline&&!locked&&!account.isError&&!list.isError&&!full.isError&&(!p||!v)&&
+   <div className="panel content" role="status">{list.isSuccess && !list.data.length ? 'No portfolios available.' : 'Loading portfolio…'}</div>}
  {p&&v&&<><div className="source"><span className="sourceTag">{v.freshness==='Historical fixture'?'Historical demo':v.freshness}</span><span>{v.source==='Teaching fixture'?'Sample prices':v.source} · As of {v.asOf||'unavailable'} · {p.currency}</span>{showPerformance&&since&&ranged.isPending&&<span role="status">Updating period…</span>}</div>
  {showPerformance&&since&&ranged.isError&&<div role="alert">Showing full history. <button onClick={()=>ranged.refetch()}>Retry selected period</button></div>}
  {page==='Overview'&&<><Metrics v={v} p={p}/><div className="split"><Performance v={v} bench={p.benchmark} range={ranged.data||!since?range:'ALL'} setRange={setRange}/><Allocation v={v} field="symbol"/></div><MarketWatch holdings={v.holdings}/><section className="panel"><div className="panelHead"><div><h2>Portfolio holdings</h2><p>{v.holdings.length} positions in {p.name}</p></div><Link to="/holdings">View holdings <ArrowUpRight size={14}/></Link></div><Table rows={v.holdings} currency={p.currency}/></section><Movers v={v}/>{detail&&<Transactions p={p}/>}{detail&&<section className="panel content"><h2>Portfolio activity</h2><History scope={account.data?.username||'demo'} path={root+'audit'}/></section>}</>}
@@ -103,11 +133,17 @@ function App(){const path=useLocation().pathname,go=useNavigate(),qc=useQueryCli
  {page==='Risk analysis'&&<><section className="panel content"><h2>Risk measures</h2><p>{v.metrics.observations} aligned return observations · {v.series[0]?.day} – {v.series.at(-1)?.day}</p><div className="riskGrid">{Object.entries({Volatility:pct(v.metrics.volatility),'Max drawdown':pct(v.metrics.drawdown),'Top-five share':pct(v.topFive),Beta:v.metrics.beta?.toFixed(2)??'—',Correlation:v.metrics.correlation?.toFixed(2)??'—'}).map(([k,n])=><div key={k}><small>{k}</small><strong>{n}</strong></div>)}</div><p>Sample daily volatility annualized using 252 sessions. Beta and correlation require 20 aligned returns and nonzero benchmark variance.</p></section><Performance v={v} bench={p.benchmark} range={ranged.data||!since?range:'ALL'} setRange={setRange} mode="drawdown"/><section className="panel content"><h2>Hypothetical price shock</h2><label>Shock to all non-cash positions · {shock}%<input type="range" min="-50" max="50" value={shock} onChange={e=>setShock(+e.target.value)}/></label><p>Scenario change assuming constant FX: {money(v.total==null?null:v.holdings.reduce((n,h)=>n+(h.kind==='Cash'?0:h.value||0),0)*shock/100,p.currency)}</p></section></>}
  {page==='Allocation'&&<><select value={field} aria-label="Group allocation by" onChange={e=>{setField(e.target.value as typeof field);setDrill('')}}>{['sector','kind','geography','currency','symbol'].map(x=><option key={x}>{x}</option>)}</select><div className="split reversed"><Allocation v={v} field={field} drill={setDrill}/><section className="panel"><div className="panelHead"><h2>{drill||'All positions'}</h2>{drill&&<button onClick={()=>setDrill('')}>Clear</button>}</div><Table rows={v.holdings.filter(h=>!drill||h[field]===drill)} currency={p.currency}/></section></div></>}
  {page==='Imports'&&<Imports key={id} p={p} edit={create} updated={refresh}/>}
- {page==='Market data'&&<section className="panel content"><h2>Data coverage</h2><p>Alpha Vantage · {market.data?.configured?'Configured':'API key required'} · End-of-day raw close</p><div className="tableScroll"><table><thead><tr>{['Symbol','Source','Status','Price date','Last successful refresh'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{market.data?.instruments.map((x:any)=><tr key={x.symbol}><td>{x.symbol}</td><td>{x.source}</td><td>{x.status||x.source}</td><td>{x.as_of||'—'}</td><td>{x.succeeded_at||'—'}</td></tr>)}</tbody></table></div></section>}
- {page==='Reports'&&<section className="panel content"><h2>Valuation snapshots</h2><p>Daily snapshots retain the portfolio, positions and calculation version. Save a copy of the current valuation for comparison.</p><button onClick={async()=>{if(!p.owner_id){create();return}try{await api(root+'snapshots','POST');refresh();setNotice('Snapshot saved.')}catch(e){setNotice((e as Error).message)}}}>Save snapshot</button>{notice&&<p>{notice}</p>}{snaps.data?.map(s=><p key={s.id}><button onClick={()=>confirmExport(root+'snapshots/'+s.id)}>Snapshot #{s.id}</button> · {s.as_of} · Method v{s.version}</p>)}</section>}
+ {page==='Market data'&&<section className="panel content"><h2>Data coverage</h2>
+ {market.isError&&<button onClick={()=>market.refetch()}>Coverage unavailable. Retry</button>}
+ {market.isPending&&<p role="status">Checking coverage…</p>}
+ {market.data&&<><p>Alpha Vantage · {market.data?.configured?'Configured':'API key required'} · End-of-day raw close</p><div className="tableScroll"><table><thead><tr>{['Symbol','Source','Status','Price date','Last successful refresh'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{market.data?.instruments.map((x:any)=><tr key={x.symbol}><td>{x.symbol}</td><td>{x.source}</td><td>{x.status||x.source}</td><td>{x.as_of||'—'}</td><td>{x.succeeded_at||'—'}</td></tr>)}</tbody></table></div></>}</section>}
+ {page==='Reports'&&<section className="panel content"><h2>Valuation snapshots</h2><p>Daily snapshots retain the portfolio, positions and calculation version. Save a copy of the current valuation for comparison.</p><button onClick={async()=>{if(!p.owner_id){create();return}try{await api(root+'snapshots','POST');refresh();setNotice('Snapshot saved.')}catch(e){setNotice((e as Error).message)}}}>Save snapshot</button>{notice&&<p>{notice}</p>}{snaps.isPending&&<p role="status">Loading snapshots…</p>}
+ {snaps.isError&&<button onClick={()=>snaps.refetch()}>Retry snapshots</button>}
+ {snaps.isSuccess&&!snaps.data.length&&<p>No snapshots saved yet.</p>}
+ {snaps.data?.map(s=><p key={s.id}><button onClick={()=>confirmExport(root+'snapshots/'+s.id)}>Snapshot #{s.id}</button> · {s.as_of} · Method v{s.version}</p>)}</section>}
  {page==='Settings'&&account.data?.signedIn&&<SecuritySettings account={account.data} updated={refresh}/>}
  {page==='Settings'&&<section className="panel content"><h2>Workspace settings</h2><label>Appearance<select value={theme} onChange={e=>setTheme(e.target.value)}><option value="light">Light · Parchment &amp; Oxblood</option><option value="dark">Dark</option><option value="system">Match system</option></select></label><label className="check"><input type="checkbox" checked={motion} onChange={e=>setMotion(e.target.checked)}/>Reduce motion</label><h3>Portfolio configuration</h3><p>{p.name} · {p.currency} · {p.benchmark}</p><button onClick={()=>p.owner_id?setModal('settings'):create()}>Manage portfolio</button><h3>Market refresh</h3><p>End-of-day observations refresh automatically when the server has a provider key. Provider key {market.data?.configured?'configured':'unconfigured'}.</p><button onClick={()=>{refresh();setNotice('Workspace data reloaded.')}}>Reload workspace data</button>{notice&&<p>{notice}</p>}</section>}
- </>}</Suspense></article></main>{modal&&<Dialog title={modal==='security'?'Secure your workspace':modal==='export'?'Confirm private export':modal==='auth'?'Your workspace':modal==='portfolio'?'New portfolio':modal==='settings'?'Portfolio settings':editing?'Edit holding':'Add holding'} close={()=>setModal('')}>{modal==='auth'?<Login done={pending=>{refresh();setModal(pending?'security':'portfolio')}}/>:modal==='security'&&account.data?<SecuritySettings account={account.data} updated={()=>{refresh();setModal('portfolio')}}/>:modal==='export'?<SubmitForm label="Confirm and export" submit={async f=>{await api('session/reauth','POST',Object.fromEntries(f));setModal('');window.location.assign('/api/'+exportPath)}}><ProofFields mfa={!!account.data?.mfaEnabled}/></SubmitForm>:modal==='portfolio'||modal==='settings'?<PortfolioForm p={modal==='settings'?p:undefined} done={selectPortfolio}/>:p&&<HoldingForm p={p} h={editing} done={()=>{setModal('');refresh()}}/>}</Dialog>}</div>
+ </>}</Suspense></article></main>{modal&&!locked&&<Dialog title={modal==='security'?'Secure your workspace':modal==='export'?'Confirm private export':modal==='auth'?'Your workspace':modal==='portfolio'?'New portfolio':modal==='settings'?'Portfolio settings':editing?'Edit holding':'Add holding'} close={()=>setModal('')}>{modal==='auth'?<Login done={pending=>{refresh();setModal(pending?'security':'portfolio')}}/>:modal==='security'&&account.data?<SecuritySettings account={account.data} updated={()=>{refresh();setModal('portfolio')}}/>:modal==='export'?<SubmitForm label="Confirm and export" submit={async f=>{await api('session/reauth','POST',Object.fromEntries(f));setModal('');window.location.assign('/api/'+exportPath)}}><ProofFields mfa={!!account.data?.mfaEnabled}/></SubmitForm>:modal==='portfolio'||modal==='settings'?<PortfolioForm p={modal==='settings'?p:undefined} done={selectPortfolio}/>:p&&<HoldingForm p={p} h={editing} done={()=>{setModal('');refresh()}}/>}</Dialog>}</div>
 }
 const client=new QueryClient({defaultOptions:{queries:{retry:1,staleTime:15000}}})
 createRoot(document.getElementById('root')!).render(<QueryClientProvider client={client}><BrowserRouter><App/></BrowserRouter></QueryClientProvider>)

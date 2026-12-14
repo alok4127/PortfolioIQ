@@ -1,6 +1,7 @@
 services:
   app:
     environment:
+      SPRING_PROFILES_ACTIVE: production
       COOKIE_SECURE: "true"
       PORTFOLIO_ORIGIN: https://${DOMAIN:?Set DOMAIN}
       PORTFOLIO_REQUIRE_MFA: "true"

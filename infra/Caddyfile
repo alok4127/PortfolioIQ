@@ -1,4 +1,7 @@
 {$DOMAIN} {
+    tls {
+        protocols tls1.2 tls1.3
+    }
     request_body {
         max_size 512KB
     }

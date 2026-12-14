@@ -23,6 +23,7 @@ try {
   const pending=new Map()
   socket.onmessage=({data})=>{
     const msg=JSON.parse(data)
+    if (process.env.CHECK_LIVE_COINBASE==='1' && msg.method==='Network.webSocketFrameError') console.log(msg.params.errorMessage)
     if(!pending.has(msg.id))return
     pending.get(msg.id)(msg)
     pending.delete(msg.id)
@@ -46,6 +47,27 @@ try {
   await send('Page.navigate',{url:base+'/overview'})
   await wait(()=>run("!!document.querySelector('.recharts-line-curve')"),'portfolio series')
   await mkdir(artifacts,{recursive:true})
+  async function checkNavigation() {
+    const result=await run(`(()=>{
+      const brand=getComputedStyle(document.querySelector('.brand'))
+      function luminance(rgb) {
+        const [r,g,b]=rgb.match(/\\d+/g).map(n=>n/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4)
+        return .2126*r+.7152*g+.0722*b
+      }
+      const ratios=Array.from(document.querySelectorAll('.navList a,.navList h5,.brand'),node=>{
+        const css=getComputedStyle(node)
+        const fg=luminance(css.color)
+        const bg=luminance(node.matches('.active,:hover') && node.matches('a') ? css.backgroundColor : getComputedStyle(node.closest('aside')).backgroundColor)
+        return (Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05)
+      })
+      return {weight:brand.fontWeight,style:brand.fontStyle,min:Math.min(...ratios)}
+    })()`)
+    assert.equal(result.weight,'700')
+    assert.equal(result.style,'normal')
+    assert(result.min>=4.5,'Sidebar contrast: '+result.min)
+    console.log('PASS: sidebar contrast minimum '+result.min.toFixed(2)+':1 and bold upright heading')
+  }
+  await checkNavigation()
   for(const width of [1440,1024,768,390,320]) {
     await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false})
     await delay(400)
@@ -91,6 +113,13 @@ try {
   await run("document.querySelector('header button:last-of-type').click()")
   await wait(()=>run("document.documentElement.dataset.theme==='dark'"),'dark appearance')
   assert.equal(await run("getComputedStyle(document.querySelector('aside')).backgroundColor"),'rgb(56, 35, 43)')
+  await checkNavigation()
+  const network=offline=>send('Network.emulateNetworkConditions',{offline,latency:0,downloadThroughput:-1,uploadThroughput:-1})
+  await network(true)
+  await wait(()=>run("document.body.innerText.includes('Offline. Market updates are paused') && !document.querySelector('.liveDot')"),'offline state')
+  await network(false)
+  await wait(()=>run("navigator.onLine && !document.body.innerText.includes('Offline. Market updates are paused')"),'online state')
+  console.log('PASS: offline warning and reconnect')
   await send('WebAuthn.enable')
   await send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',hasResidentKey:true,
     hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}})
@@ -121,6 +150,29 @@ try {
     await api('logout',{})
     await api('passkeys/login/finish',await sign(),401)
   })()`)
+  const privateId=await run(`(async()=>{
+    async function post(path,body){
+      const response=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-PortfolioIQ':'1'},body:JSON.stringify(body)})
+      if(!response.ok)throw Error(path+' returned '+response.status)
+      return response.json()
+    }
+    await post('session/register',{username:'lock_'+crypto.randomUUID().slice(0,12),password:crypto.randomUUID()})
+    return (await post('portfolios',{name:'Private lock check',currency:'USD',benchmark:'IQ100',sample:true})).id
+  })()`)
+  await send('Page.navigate',{url:base+'/portfolios/'+privateId})
+  const hasPrivate=()=>run("document.querySelector('h1')?.textContent==='Private lock check'")
+  await wait(hasPrivate,'private portfolio')
+  await network(true)
+  await wait(()=>run("document.body.innerText.includes('Reconnect to verify your session') && !document.body.textContent.includes('Private lock check')"),'locked private view')
+  await network(false)
+  await wait(hasPrivate,'reverified private portfolio')
+  console.log('PASS: private view hidden offline and restored after reconnect')
+  if(process.env.CHECK_LIVE_COINBASE==='1'){
+    await send('Network.setBlockedURLs',{urls:[]})
+    await send('Page.navigate',{url:base+'/overview'})
+    await wait(()=>run("document.querySelectorAll('.watch .liveDot').length===2"),'two live Coinbase trades')
+    console.log('PASS: Coinbase BTC and ETH live in Chromium')
+  }
   console.log('PASS: virtual passkey creation, invalid signature rejection, login, replay rejection and removal')
 } finally {
   if(socket?.readyState===1)socket.send(JSON.stringify({id:999999,method:'Browser.close'}))

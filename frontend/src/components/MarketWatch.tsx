@@ -4,7 +4,7 @@ import {api} from '../services/api'
 import {money, type Position} from '../types/model'
 
 const products = ['BTC-USD', 'ETH-USD']
-type Trade = {symbol: string, price: number, time: string}
+type Trade = {symbol: string, price: number, time: string, cached?: boolean}
 type StockFeed = {status: string, trades: Trade[]}
 
 function Sparkline({trades}: {trades: Trade[]}) {
@@ -45,10 +45,14 @@ export function MarketWatch({holdings}: {holdings: Position[]}) {
         let tick
         try { tick = JSON.parse(data) } catch { return }
         lastMessage = Date.now()
+        if (!tick) return
         if (tick.type === 'error') { socket.close(); return }
         if (tick.type !== 'ticker' || !products.includes(tick.product_id)) return
         const price = Number(tick.price)
-        if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(Date.parse(tick.time))) return
+        const time = Date.parse(tick.time)
+        if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(time) || time > Date.now()+5000) return
+        const queued = pending[tick.product_id]
+        if (queued && time <= Date.parse(queued.time)) return
         delay = 1000
         pending[tick.product_id] = {symbol: tick.product_id, price, time: tick.time}
         setConnection('Connected')
@@ -84,17 +88,21 @@ export function MarketWatch({holdings}: {holdings: Position[]}) {
   function tile(symbol: string, trade?: Trade, streaming = false) {
     const age = trade ? now - Date.parse(trade.time) : Infinity
     const fresh = age >= -5000 && age < 60000
-    const label = fresh && streaming && connection === 'Connected' ? 'Live' : streaming ? 'Last received trade' : stocks.isError || stocks.data?.status==='Refresh unavailable' ? 'Cached IEX trade' : fresh ? 'Recent IEX trade' : 'Stale IEX trade'
+    const live = fresh && streaming && connection === 'Connected' && navigator.onLine
+    const cached = trade?.cached || stocks.isError || !navigator.onLine
+    let label = fresh ? 'Recent IEX trade' : 'Stale IEX trade'
+    if (cached) label = fresh ? 'Cached IEX trade' : 'Cached IEX trade · stale'
+    if (streaming) label = live ? 'Live' : 'Last received trade'
     const quantity = holdings.reduce((total, holding) =>
       holding.symbol === symbol && holding.currency === 'USD' ? total + holding.quantity : total, 0)
     return <div className="quoteTile" key={symbol}><b>{symbol}</b>
       <strong>{trade ? money(trade.price) : '—'}</strong>
-      <small>{trade ? <><span className={fresh && streaming && connection === 'Connected' ? 'liveDot' : ''}/>{label} · <time dateTime={trade.time} title={new Date(trade.time).toLocaleString()}>{new Date(trade.time).toLocaleString(undefined, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'})}</time></> : streaming && connection === 'Reconnecting' ? 'Feed unavailable · retrying' : 'Awaiting first trade'}</small>
-      {streaming && <Sparkline trades={quotes[symbol] ?? []}/>}
+      <small>{trade ? <><span className={live ? 'liveDot' : ''}/>{label} · <time dateTime={trade.time} title={new Date(trade.time).toLocaleString()}>{new Date(trade.time).toLocaleString(undefined, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'})}</time></> : streaming && connection === 'Reconnecting' ? 'Feed unavailable · retrying' : 'Awaiting first trade'}</small>
+      {streaming && trade && <Sparkline trades={quotes[symbol] ?? []}/>}
       {trade && quantity > 0 && <small>Position at last trade · {money(quantity * trade.price)}</small>}
     </div>
   }
-  return <section className="panel watch"><div className="panelHead"><div><h2>Market watch</h2><p>Coinbase Exchange · Recent USD spot trades</p></div><span className="feedStatus" role="status">{connection}</span></div>
+  return <section className="panel watch"><div className="panelHead"><div><h2>Market watch</h2><p>Coinbase Exchange · Recent USD spot trades</p></div><span className="feedStatus" role="status">{navigator.onLine ? connection : 'Offline'}</span></div>
     <div className="quoteGrid">{products.map(symbol => tile(symbol, quotes[symbol]?.at(-1), true))}</div>
     <details onToggle={event => setShowStocks(event.currentTarget.open)}><summary>US equities · Alpaca IEX</summary><p>{stocks.isError ? 'Stock feed unavailable' : stocks.data?.status || 'Checking feed'} · checks every 15 seconds</p>
       {(stocks.isError || stocks.data?.status==='Refresh unavailable') && <button onClick={()=>stocks.refetch()}>Retry equity feed</button>}

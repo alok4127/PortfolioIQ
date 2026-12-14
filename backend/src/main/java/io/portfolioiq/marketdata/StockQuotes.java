@@ -12,7 +12,7 @@ import java.util.*;
 
 @RestController
 class StockQuotes {
-    record Trade(String symbol, BigDecimal price, Instant time) {}
+    record Trade(String symbol, BigDecimal price, Instant time, boolean cached) {}
     record Result(String status, List<Trade> trades) {}
     private static final List<String> SYMBOLS = List.of("SPY", "AAPL", "IBM", "MSFT");
     private final String key, secret;
@@ -36,11 +36,27 @@ class StockQuotes {
             if (!row.path("p").isNumber() || row.get("p").decimalValue().signum()<=0) continue;
             try {
                 Instant time=Instant.parse(row.path("t").asText());
-                if (!time.isAfter(now.plusSeconds(5))) trades.add(new Trade(symbol,row.get("p").decimalValue(),time));
+                if (!time.isAfter(now.plusSeconds(5))) trades.add(new Trade(symbol,row.get("p").decimalValue(),time,false));
             } catch (java.time.format.DateTimeParseException ignored) { /* Skip an invalid observation. */ }
         }
         String status=trades.isEmpty()?"No valid IEX trades":trades.size()<SYMBOLS.size()?"Partial IEX coverage":"Latest reported IEX trades";
         return new Result(status,List.copyOf(trades));
+    }
+
+    // Preserve each symbol independently when the provider omits or regresses a trade.
+    static Result merge(Result previous, Result update) {
+        var merged = new LinkedHashMap<String, Trade>();
+        for (Trade old : previous.trades()) {
+            merged.put(old.symbol(), new Trade(old.symbol(), old.price(), old.time(), true));
+        }
+        for (Trade trade : update.trades()) {
+            var old = merged.get(trade.symbol());
+            if (old == null || !trade.time().isBefore(old.time())) merged.put(trade.symbol(), trade);
+        }
+        var trades = SYMBOLS.stream().map(merged::get).filter(Objects::nonNull).toList();
+        String status = trades.stream().anyMatch(Trade::cached) && !update.trades().isEmpty()
+                ? "Partial IEX refresh · cached trades included" : update.status();
+        return new Result(status, trades);
     }
 
     @GetMapping("/api/market-data/trades")
@@ -53,10 +69,10 @@ class StockQuotes {
                     .header("APCA-API-KEY-ID", key).header("APCA-API-SECRET-KEY", secret).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) throw new java.io.IOException();
-            cached = parse(mapper.readTree(response.body()), Instant.now());
+            cached = merge(cached, parse(mapper.readTree(response.body()), Instant.now()));
         } catch (Exception e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-            cached = new Result("Refresh unavailable", cached.trades());
+            cached = merge(cached, new Result("Refresh unavailable", List.of()));
         }
         nextFetch = Instant.now().plusSeconds(15);
         return cached;

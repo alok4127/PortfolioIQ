@@ -88,3 +88,7 @@ On localhost or the configured HTTPS origin, open **Settings** to register a pas
 Use `git config --local core.hooksPath .githooks` in each Git checkout to enable the pre-push scanner. Run `python infra/scan_secrets.py --tracked` for a working-tree check. CI runs additional secret and dependency checks. To test the layout and passkeys against a disposable database, run `python infra/test_jar.py --browser "<path-to-Chrome-or-Edge>"` with Node 22 or newer. The test uses its own browser profile and a virtual authenticator.
 
 The V3 database migration retains existing password digests and upgrades the work factor on the next successful sign-in. The health endpoint now performs a rolled-back write against a dedicated probe row. See [security and recovery operations](docs/security.md) for deployment boundaries and backup instructions.
+
+### Feed and connection states
+
+A live indicator requires a connected Coinbase stream and a recent trade. IEX trades show their exchange timestamp and become stale at 60 seconds. Missing, failed or older IEX updates retain the last valid price for each affected symbol with a cached label. The dashboard warns when offline and hides private portfolio views until session verification succeeds. See [production and market feed checks](docs/security.md#production-verification) for the optional live tests.

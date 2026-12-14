@@ -55,3 +55,14 @@ For a recovery drill, create an isolated, empty PostgreSQL database with no prod
 ## Market data
 
 The historical fixture is labelled as sample data. Equity quotes display the IEX observation timestamp, and missing credentials or failed refreshes remain visible. Tests use sample IEX responses, including malformed, partial and future-dated quotes. To verify a live feed, configure server-only credentials and compare symbol, timestamp and price against an entitled observation. The quote panel keeps previous observations on refresh failure and labels them as cached.
+
+## Production verification
+
+The HTTPS Compose overlay activates the Spring production profile. Startup requires PostgreSQL, an HTTPS origin, secure session cookies, MFA enforcement and the persistent encryption key. Caddy accepts TLS 1.2 and 1.3. When terminating TLS in Spring instead, enable server.ssl.enabled and explicitly set server.ssl.enabled-protocols to TLSv1.2,TLSv1.3 or TLSv1.3. Keep the upstream application port private.
+
+Console and file logs mask credential assignments through the end of the line, including values containing escaped quotes. Avoid logging request bodies, secrets and connection strings. API responses retain deliberate validation messages and suppress default exception details.
+
+Run the following checks separately from deterministic CI when provider access is available.
+
+- Run `python infra/verify_equities.py https://your-host.example` during active US market hours with Alpaca configured on the server. Two polls 16 seconds apart must cover all four symbols with positive, uncached observations less than 60 seconds old. No symbol may regress and at least one timestamp must advance. A quiet market can fail this check.
+- Set `CHECK_LIVE_COINBASE=1` when running `python infra/test_jar.py --browser /path/to/chrome` to require both crypto tiles to show live trades after the isolated browser tests.
