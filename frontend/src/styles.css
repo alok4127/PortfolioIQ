@@ -316,7 +316,7 @@ aside :focus-visible { outline-color: #e3c48c; }
 /* Portfolio statement */
 @media screen {
   :root {--bg:#f6f3ef; --surface:#fffefa; --blue:#7a354e; --teal:#386763; --line:#ded6cf}
-  aside {background:linear-gradient(165deg,#432634,#301e28 62%,#281e27)}
+  aside {background-image:linear-gradient(165deg,#432634,#301e28 62%,#281e27)}
   .brand {gap:10px;font-size:26px;letter-spacing:-1px}
   .brand::before {
     content:"";width:21px;height:25px;flex:none;
