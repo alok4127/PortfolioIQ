@@ -312,3 +312,64 @@ aside :focus-visible { outline-color: #e3c48c; }
 .securityEvents li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding: 8px 0; }
 .recoveryCodes li { margin: 8px 0; }
 .securitySettings button { max-width: 100%; }
+
+/* Portfolio statement */
+@media screen {
+  :root {--bg:#f6f3ef; --surface:#fffefa; --blue:#7a354e; --teal:#386763; --line:#ded6cf}
+  aside {background:linear-gradient(165deg,#432634,#301e28 62%,#281e27)}
+  .brand {gap:10px;font-size:26px;letter-spacing:-1px}
+  .brand::before {
+    content:"";width:21px;height:25px;flex:none;
+    background:linear-gradient(160deg,#f4dcb0,#be8c4c);
+    clip-path:polygon(0 100%,0 64%,22% 64%,22% 100%,39% 100%,39% 34%,61% 34%,61% 100%,78% 100%,78% 0,100% 0,100% 100%);
+  }
+  .navList a {border-radius:7px}
+  .navList a.active {background:linear-gradient(100deg,#704254,#563343)}
+  .navList a.active svg {color:#f3d2a0}
+  header {background:var(--surface)}
+  header select,.themeSwitch,.pageHead .primary {border-radius:8px}
+  .pageHead .primary {box-shadow:0 3px 8px #48182819}
+  .pageHead h1 {font-size:clamp(34px,3.4vw,52px)}
+  .sourceTag {border:none;background:color-mix(in srgb,var(--teal) 9%,var(--surface));padding:4px 8px;border-radius:5px}
+  .metrics,.panel,dialog[open] {border-radius:14px;box-shadow:0 3px 12px #36201d08}
+  .metrics {background:var(--surface);border:1px solid var(--line);padding:0;row-gap:0;margin-bottom:18px}
+  .metrics section,.metrics section:first-child {padding:clamp(14px,1.45vw,22px)}
+  .metrics section:first-child {
+    color:#fff7eb;border-color:transparent;border-radius:13px 0 0 13px;
+    background:radial-gradient(ellipse at 110% 126%,#a26a5c,transparent 65%),linear-gradient(122deg,#452539,#713749);
+  }
+  .metrics section:first-child .metricLabel,.metrics section:first-child small {color:#f3dbc1}
+  .metrics section:first-child strong {font-weight:600}
+  .metrics strong {font-size:clamp(19px,2.05vw,32px);line-height:1.18;margin-block:9px 6px}
+  .metricLabel {font-size:11px;line-height:1.5}
+  .seg {background:var(--bg);border:1px solid var(--line);padding:3px;border-radius:9px}
+  .seg button {border-radius:6px}
+  .seg button.selected {background:var(--blue);color:var(--surface);box-shadow:0 1px 4px #29111b14}
+  .weights b {width:10px;height:10px;border-radius:3px}
+  .weights button {font-size:13px}
+  .chartData summary {font-size:13px;color:var(--blue);font-weight:600}
+  .legend {flex-wrap:wrap;row-gap:6px}
+  .panel[role=alert] {border-left:4px solid var(--neg)}
+  .panel[role=status] {border-left:4px solid var(--teal)}
+  .panel[role=alert] button {border-radius:7px}
+  .tableScroll th {background:color-mix(in srgb,var(--blue) 5%,var(--surface))}
+  .panelHead h2 {font-size:24px}
+  .quoteSparkline .trace {stroke-width:2;stroke-linecap:round}
+}
+@media screen and (max-width:1100px) {
+  .brand {font-size:23px;padding-inline:15px;gap:7px}
+  .metrics section:first-child {border-radius:13px 0 0 0}
+  .metrics section:nth-child(n+3) {border-top:1px solid var(--line)}
+}
+@media screen and (max-width:590px) {
+  .metrics section,.metrics section:first-child {padding:14px 11px}
+  .metrics strong {font-size:clamp(17px,4.55vw,25px)}
+  .pageHead {flex-wrap:wrap;align-items:center}
+  .pageHead h1 {font-size:32px}
+  .pageHead .primary {min-height:40px}
+  .panelHead h2 {font-size:22px}
+  .panelHead,.source {overflow-wrap:anywhere}
+  .workspace header {gap:7px}
+  .workspace header select {min-width:0}
+  .workspace header b {font-size:12px}
+}
