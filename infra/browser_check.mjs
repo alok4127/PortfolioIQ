@@ -32,7 +32,8 @@ async function wait(fn, description) {
 try {
   const port = await wait(async () => {
     try {
-      return (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split(/\s/)[0]
+      const candidate = Number((await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split(/\s/)[0])
+      return Number.isInteger(candidate) && candidate > 0 && candidate <= 65535 ? candidate : null
     } catch {
       return null
     }
@@ -49,7 +50,7 @@ try {
   socket.onmessage = ({ data }) => {
     const msg = JSON.parse(data)
     if (process.env.CHECK_LIVE_COINBASE === '1' && msg.method === 'Network.webSocketFrameError')
-      console.log(msg.params.errorMessage)
+      console.log('Live market WebSocket frame failed')
     if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.text)
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error')
       errors.push(msg.params.args[0]?.value)
@@ -67,6 +68,22 @@ try {
       })
       socket.send(JSON.stringify({ id: key, method, params }))
     })
+  }
+  async function submitPasskey(password, add) {
+    const { result } = await send('Runtime.evaluate', { expression: 'document' })
+    const reply = await send('Runtime.callFunctionOn', {
+      objectId: result.objectId,
+      functionDeclaration: function (secret, adding) {
+        const button = [...this.querySelectorAll('.securitySettings button')].find((b) =>
+          adding ? b.innerText === 'Add passkey' : b.innerText.startsWith('Remove passkey'),
+        )
+        button.form.querySelector('input[name=password]').value = secret
+        button.click()
+      }.toString(),
+      arguments: [{ value: password }, { value: add }],
+      userGesture: true,
+    })
+    if (reply.exceptionDetails) throw Error('Passkey submission failed')
   }
   async function run(expression) {
     const r = await send('Runtime.evaluate', {
@@ -378,7 +395,7 @@ try {
     await ready("document.querySelector('h1')?.innerText==="+JSON.stringify(name))
     await click('a[href="/settings"]')
     await ready("document.querySelector('.securitySettings')")
-    await run(`(()=>{const b=[...document.querySelectorAll('.securitySettings button')].find(b=>b.innerText==='Add passkey'); b.form.querySelector('input[name=password]').value=${JSON.stringify(password)};b.click()})()`)
+    await submitPasskey(password, true)
     await ready("document.querySelector('.securitySettings')?.innerText.includes('Passkey added.')")
     await click('.account button')
     await ready("document.querySelector('.account b')?.innerText==='Demo visitor'")
@@ -403,7 +420,7 @@ try {
     await ready("document.querySelector('.securitySettings select option:nth-child(2)')")
     await run(`(()=>{const s=document.querySelector('.securitySettings select');s.selectedIndex=1;s.dispatchEvent(new Event('change',{bubbles:true}))})()`)
     await ready("document.querySelector('.securitySettings')?.innerText.includes('Remove passkey and revoke other sessions')")
-    await run(`(()=>{const b=[...document.querySelectorAll('.securitySettings button')].find(b=>b.innerText.startsWith('Remove passkey'));b.form.querySelector('input[name=password]').value=${JSON.stringify(password)};b.click()})()`)
+    await submitPasskey(password, false)
     await ready("document.querySelector('.securitySettings')?.innerText.includes('Passkey removed and other sessions revoked.')")
     assert.deepEqual(await run("fetch('/api/session/passkeys').then(r=>r.json())"),[])
     await click('.account button')

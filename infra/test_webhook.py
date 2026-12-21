@@ -45,6 +45,7 @@ def verify():
         subprocess.run([keytool, "-importcert", "-noprompt", "-alias", "local", "-file", "test.crt",
                         "-keystore", "local.p12", "-storepass", "changeit"], cwd=root, check=True)
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.minimum_version = ssl.TLSVersion.TLSv1_2
         tls.load_cert_chain(root / "test.crt", root / "test.key")
         with ThreadingHTTPServer(("127.0.0.1", 0), Receiver) as listener:
             listener.socket = tls.wrap_socket(listener.socket, server_side=True)

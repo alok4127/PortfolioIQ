@@ -4,6 +4,8 @@ import io.portfolioiq.infrastructure.PrivateRecords;
 import io.portfolioiq.analytics.*;
 import io.portfolioiq.application.*;
 import jakarta.servlet.http.*;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,20 +20,36 @@ import static io.portfolioiq.api.SessionApi.*;
 @RestController @RequestMapping("/api")
 public class PortfolioApi {
  final PrivateRecords records;
+ private final ApplicationEventPublisher events;
+
+ record PortfolioRead(long id, String detail) {}
+
+ private void auditRead(HttpServletRequest request, long id, String detail) {
+  String site = request.getHeader("Sec-Fetch-Site");
+  if ("cross-site".equals(site) || "same-site".equals(site)) throw denied();
+  events.publishEvent(new PortfolioRead(id, detail));
+ }
+
+ // Synchronous so an audit failure still prevents disclosure of private records.
+ @EventListener
+ public void recordRead(PortfolioRead read) {
+  log(read.id(), "Portfolio access requested", read.detail());
+ }
+
  final JdbcTemplate db;final Analytics analytics;final PortfolioRepository portfolios;final ObjectMapper json;
- public PortfolioApi(JdbcTemplate db,Analytics analytics,PortfolioRepository portfolios,ObjectMapper json,PrivateRecords records){this.records=records;this.db=db;this.analytics=analytics;this.portfolios=portfolios;this.json=json;}
+ public PortfolioApi(JdbcTemplate db,Analytics analytics,PortfolioRepository portfolios,ObjectMapper json,PrivateRecords records,ApplicationEventPublisher events){this.events=events;this.records=records;this.db=db;this.analytics=analytics;this.portfolios=portfolios;this.json=json;}
  Map<String,Object> access(long id,HttpServletRequest r,boolean write){
   if(write)require(r);
   var rows=db.queryForList("select * from portfolio where id=? and (owner_id=?"+(write?"":" or owner_id is null")+")"+(write?" for update":""),id,owner(r));if(rows.isEmpty())throw denied();
   var portfolio=records.portfolio(rows.getFirst());
-  if(!write&&portfolio.get("owner_id")!=null)log(id,"Portfolio access requested",r.getRequestURI());
+  if(!write&&portfolio.get("owner_id")!=null)auditRead(r,id,r.getRequestURI());
   return portfolio;
  }
  void log(long id,String event,String detail){db.update("insert into audit_log(portfolio_id,event,detail,private_detail) values(?,?,?,?)",id,event,"Private",records.seal("audit:"+id+":"+event,detail));}
  @GetMapping("/portfolios") public Object list(HttpServletRequest r){var rows=db.queryForList("select p.*, coalesce((select max(created_at) from audit_log a where a.portfolio_id=p.id and a.event<>'Portfolio access requested'),p.created_at) as updated_at from portfolio p where owner_id=? or owner_id is null order by case when owner_id is null then 1 else 0 end,id",owner(r));
   for(var row:rows){
    records.portfolio(row);
-   if(row.get("owner_id")!=null)log(((Number)row.get("id")).longValue(),"Portfolio access requested","Portfolio list");
+   if(row.get("owner_id")!=null)auditRead(r,((Number)row.get("id")).longValue(),"Portfolio list");
   }
   return rows;
  }
@@ -74,7 +92,7 @@ public class PortfolioApi {
   return Map.of("committed",req.commit()&&errors.isEmpty(),"errors",errors,"preview",preview,"headers",rows.getFirst());
  }
  @GetMapping("/portfolios/{id}/imports") public Object jobs(@PathVariable long id,HttpServletRequest r){access(id,r,false);return db.queryForList("select * from import_job where portfolio_id=? order by id desc",id);}
- @GetMapping("/imports/{job}") public Object job(@PathVariable long job,HttpServletRequest r){var rows=db.queryForList("select j.* from import_job j join portfolio p on p.id=j.portfolio_id where j.id=? and p.owner_id=?",job,require(r));if(rows.isEmpty())throw denied();log(((Number)rows.getFirst().get("portfolio_id")).longValue(),"Portfolio access requested","Import #"+job);return rows.getFirst();}
+ @GetMapping("/imports/{job}") public Object job(@PathVariable long job,HttpServletRequest r){var rows=db.queryForList("select j.* from import_job j join portfolio p on p.id=j.portfolio_id where j.id=? and p.owner_id=?",job,require(r));if(rows.isEmpty())throw denied();auditRead(r,((Number)rows.getFirst().get("portfolio_id")).longValue(),"Import #"+job);return rows.getFirst();}
  @GetMapping("/portfolios/{id}/audit") public Object audit(@PathVariable long id,@RequestParam(defaultValue="9223372036854775807") long before,HttpServletRequest r){
   access(id,r,false);
   var rows=db.queryForList("select * from audit_log where portfolio_id=? and id<? order by id desc limit 100",id,before);

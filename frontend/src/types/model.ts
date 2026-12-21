@@ -69,7 +69,7 @@ export const quantity = (n: number) => n.toLocaleString('en-US', { maximumFracti
 export const unitMoney = (n: number | null, c: string) =>
   n == null ? '—' : n.toLocaleString('en-US', { style: 'currency', currency: c, maximumFractionDigits: 6 })
 export const periodLabel = (range: string) => (range === 'ALL' ? 'Full history' : range)
-export const points = (n: number | null) => (n == null ? '—' : pct(n, true).replace('%', ' pp'))
+export const points = (n: number | null) => (n == null ? '—' : pct(n, true).replaceAll('%', ' pp'))
 
 // Use round percentage intervals with a zero reference, even for a flat cash series.
 export function returnAxis(series: { value: number; benchmark: number }[], compare: boolean) {
