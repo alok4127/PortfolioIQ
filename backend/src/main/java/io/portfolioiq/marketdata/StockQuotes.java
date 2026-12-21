@@ -1,6 +1,6 @@
 package io.portfolioiq.marketdata;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,7 +27,7 @@ class StockQuotes {
         this.mapper = mapper;
     }
 
-    static Result parse(com.fasterxml.jackson.databind.JsonNode response, Instant now) {
+    static Result parse(tools.jackson.databind.JsonNode response, Instant now) {
         var rows=response.path("trades");
         if (!rows.isObject()) throw new IllegalArgumentException("Missing IEX trades");
         var trades=new ArrayList<Trade>();
@@ -35,7 +35,7 @@ class StockQuotes {
             var row=rows.path(symbol);
             if (!row.path("p").isNumber() || row.get("p").decimalValue().signum()<=0) continue;
             try {
-                Instant time=Instant.parse(row.path("t").asText());
+                Instant time=Instant.parse(row.path("t").asString());
                 if (!time.isAfter(now.plusSeconds(5))) trades.add(new Trade(symbol,row.get("p").decimalValue(),time,false));
             } catch (java.time.format.DateTimeParseException ignored) { /* Skip an invalid observation. */ }
         }

@@ -22,7 +22,22 @@ if ($Rebuild -or !(Test-Path $jar)) {
     }
     & npm.cmd run build --prefix frontend
     if ($LASTEXITCODE) {throw 'Frontend build failed.'}
-    & mvn.cmd -f backend/pom.xml verify
+    # Keep Maven 3's launcher on an installed LTS runtime when using JDK 24+.
+    # Compile and test with the selected project JDK, just like the server.
+    $projectJdk = $env:JAVA_HOME
+    $toolArgs = @()
+    if ($projectJdk -and (Test-Path "$projectJdk/bin/javac.exe") -and
+        (Get-Item "$projectJdk/bin/java.exe").VersionInfo.ProductMajorPart -ge 24) {
+        $launcher = Get-ChildItem "$env:ProgramFiles/Eclipse Adoptium","$env:ProgramFiles/Java" -Directory -ErrorAction SilentlyContinue |
+            Where-Object { (Test-Path "$($_.FullName)/bin/java.exe") -and (Get-Item "$($_.FullName)/bin/java.exe").VersionInfo.ProductMajorPart -in 17,21 } |
+            Sort-Object Name -Descending | Select-Object -First 1
+        if ($launcher) {
+            $env:JAVA_HOME = $launcher.FullName
+            $toolArgs = @('-Dmaven.compiler.fork=true', "-Dmaven.compiler.executable=$projectJdk/bin/javac.exe", "-Djvm=$projectJdk/bin/java.exe")
+        }
+    }
+    try { & mvn.cmd @toolArgs -f backend/pom.xml verify }
+    finally { $env:JAVA_HOME = $projectJdk }
     if ($LASTEXITCODE) {throw 'Backend tests or packaging failed.'}
 }
 if (!$env:PORTFOLIO_SECURITY_KEY) {

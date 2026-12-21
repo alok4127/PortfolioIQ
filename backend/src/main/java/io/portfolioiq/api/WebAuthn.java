@@ -1,7 +1,8 @@
 package io.portfolioiq.api;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.security.*;
@@ -11,8 +12,8 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** Narrow WebAuthn profile: discoverable, user-verified ES256 credentials, none attestation. */
 final class WebAuthn {
-    private static final ObjectMapper JSON = new ObjectMapper().enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
-            .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    private static final ObjectMapper JSON = JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+            .enable(tools.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
     record Response(String clientDataJSON, String attestationObject, String authenticatorData,
                     String signature, String userHandle) {}
     record Credential(String id, String rawId, String type, Response response) {}
@@ -38,8 +39,8 @@ final class WebAuthn {
         Response response = credential.response();
         byte[] client = decode(response.clientDataJSON());
         var data = JSON.readTree(client);
-        check((create ? "webauthn.create" : "webauthn.get").equals(data.path("type").textValue()));
-        check(origin.equals(data.path("origin").textValue()) && challenge.equals(data.path("challenge").textValue()));
+        check((create ? "webauthn.create" : "webauthn.get").equals(data.path("type").stringValue()));
+        check(origin.equals(data.path("origin").stringValue()) && challenge.equals(data.path("challenge").stringValue()));
         check(!data.has("topOrigin") && (!data.has("crossOrigin") || data.path("crossOrigin").isBoolean() && !data.path("crossOrigin").booleanValue()));
         byte[] auth;
         if (create) {

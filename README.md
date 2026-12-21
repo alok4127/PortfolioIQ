@@ -92,3 +92,13 @@ The V3 database migration retains existing password digests and upgrades the wor
 ### Feed and connection states
 
 A live indicator requires a connected Coinbase stream and a recent trade. IEX trades show their exchange timestamp and become stale at 60 seconds. Missing, failed or older IEX updates retain the last valid price for each affected symbol with a cached label. The dashboard warns when offline and hides private portfolio views until session verification succeeds. See [production and market feed checks](docs/security.md#production-verification) for the optional live tests.
+
+## Windows workspace recovery
+
+The local H2 workspace creates an encrypted archive under `data/backups` on startup and checks again at 02:30 local time while running. It keeps the first successful archive for each date. Preserve the original security key separately. These local archives share the project disk and require a separate offsite copy for disaster recovery.
+
+From the project root, use the original key and a destination that does not exist. Substitute an actual archive date in the following example.
+
+    java -jar backend/target/portfolioiq-1.0.0-exec.jar --restore-local data/backups/portfolioiq-YYYY-MM-DD.piq ../restored-workspace
+
+The command reads the configured key or `data/security.key`, authenticates the archive and tests a write in the restored database. It leaves the active database in place. `python infra/test_recovery.py` exercises this path with disposable data. Use `python infra/test_jar.py --browser PATH_TO_CHROME` for the two-account passkey and visual checks.

@@ -1,151 +1,722 @@
-import {History} from './features/History'
-import {MarketWatch} from './components/MarketWatch'
-import {Transactions} from './features/Trades'
-import React,{lazy,Suspense,useState,useEffect} from 'react'
-import {createRoot} from 'react-dom/client'
-import {BrowserRouter,Link,useLocation,useNavigate} from 'react-router-dom'
-import {QueryClient,QueryClientProvider,useQuery,useQueryClient} from '@tanstack/react-query'
-import {LayoutDashboard,BriefcaseBusiness,Layers3,LineChart,Activity,PieChart,Upload,Database,FileText,Settings,PanelLeft,Sun,Moon,Download,ChevronRight,Plus,ArrowUpRight,Landmark} from 'lucide-react'
-import {api} from './services/api'
-import {Portfolio,Position,View,money,pct,periodStart} from './types/model'
-import {Metrics,Table,Movers} from './components/Analytics'
-import {Dialog,Login,PortfolioForm,HoldingForm,Imports} from './features/Forms'
-import {SecuritySettings,ProofFields,type Account} from './features/Security'
-import {SubmitForm} from './features/Forms'
+import './navigationMotion'
+import {ChevronLeft as RailChevron, UserRound as RailAccount} from 'lucide-react'
+import { History } from './features/History'
+import { MarketWatch } from './components/MarketWatch'
+import { Transactions } from './features/Trades'
+import React, { Suspense, useState, useEffect } from 'react'
+import { createRoot } from 'react-dom/client'
+import { BrowserRouter, Link, useLocation, useNavigate } from 'react-router-dom'
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  LayoutDashboard,
+  BriefcaseBusiness,
+  Layers3,
+  LineChart,
+  Activity,
+  PieChart,
+  Upload,
+  Database,
+  FileText,
+  Settings,
+  Menu,
+  Sun,
+  Moon,
+  Download,
+  Plus,
+} from 'lucide-react'
+import { api } from './services/api'
+import { Portfolio, Position, View, money, periodStart } from './types/model'
+import { Directory, Holdings } from './components/Book'
+import { Dialog, Login, PortfolioForm, HoldingForm } from './features/Forms'
+import { SecuritySettings, ProofFields, type Account } from './features/Security'
+import { SubmitForm } from './features/Forms'
+import { Imports } from './features/Imports'
 import './styles.css'
+import './edition.css'
+import './pages.css'
 
-const Performance = lazy(() => import('./components/Charts').then(module => ({default: module.Performance})))
-const Allocation = lazy(() => import('./components/Charts').then(module => ({default: module.Allocation})))
-const nav=[['Overview','/overview',LayoutDashboard],['Portfolios','/portfolios',BriefcaseBusiness],['Holdings','/holdings',Layers3],['Performance','/analytics/performance',LineChart],['Risk analysis','/analytics/risk',Activity],['Allocation','/allocation',PieChart],['Imports','/imports',Upload],['Market data','/market-data',Database],['Reports','/reports',FileText],['Settings','/settings',Settings]] as const
-function App(){const path=useLocation().pathname,go=useNavigate(),qc=useQueryClient()
- const [selection,select]=useState(0),[modal,setModal]=useState(''),[editing,setEditing]=useState<Position>(),[range,setRange]=useState('ALL'),[filter,setFilter]=useState(''),[field,setField]=useState<'sector'|'symbol'|'kind'|'currency'|'geography'>('sector'),[drill,setDrill]=useState(''),[mobile,setMobile]=useState(false),[theme,setTheme]=useState(localStorage.getItem('theme')||'light'),[motion,setMotion]=useState(localStorage.getItem('motion')==='off'),[shock,setShock]=useState(-10),[period,setPeriod]=useState('performance'),[notice,setNotice]=useState('')
- useEffect(()=>{const mq=matchMedia('(prefers-color-scheme: dark)');function apply(){document.documentElement.dataset.theme=theme==='system'?(mq.matches?'dark':'light'):theme}apply();mq.addEventListener('change',apply);localStorage.setItem('theme',theme);return()=>mq.removeEventListener('change',apply)},[theme])
- useEffect(()=>{document.documentElement.dataset.motion=motion?'off':'on';localStorage.setItem('motion',motion?'off':'on')},[motion])
- const account=useQuery({queryKey:['session'],queryFn:()=>api<Account>('session'),refetchInterval:30000}),list=useQuery({queryKey:['portfolios'],queryFn:()=>api<Portfolio[]>('portfolios')})
- const [verifyAfter,setVerifyAfter]=useState(0)
- const [offline,setOffline]=useState(!navigator.onLine)
- useEffect(()=>{
-   function handleNetworkChange(){
-     setOffline(!navigator.onLine)
-     if(navigator.onLine) {
-       setVerifyAfter(Date.now())
-       void qc.invalidateQueries()
-     }
-   }
-   window.addEventListener('online',handleNetworkChange)
-   window.addEventListener('offline',handleNetworkChange)
-   return ()=>{
-     window.removeEventListener('online',handleNetworkChange)
-     window.removeEventListener('offline',handleNetworkChange)
-   }
- },[qc])
- const [reviewed,setReviewed]=useState(Number(sessionStorage.getItem('reviewedAlert')||0))
- const alert=account.data?.securityAlert||0
- const locked=Boolean((account.data?.signedIn || account.data?.enrollmentRequired) && (offline || account.isError || account.dataUpdatedAt < verifyAfter))
- const visiblePortfolios=locked ? [] : list.data?.filter(x=>account.data?.signedIn||x.owner_id===null)
- const deep=path.match(/^\/portfolios\/(\d+)$/),p=visiblePortfolios?.find(x=>x.id===(deep?Number(deep[1]):selection))||visiblePortfolios?.[0]
- const id=p?.id,root='portfolios/'+id+'/',full=useQuery({queryKey:['valuation',id],queryFn:()=>api<View>(root+'valuation'),enabled:!!id, refetchInterval:60000})
- const last=full.data?.series.at(-1)?.day||'',since=periodStart(last,range)
- const showPerformance = Boolean(deep) || ['/', '/overview', '/analytics/performance', '/analytics/risk'].includes(path)
- const ranged=useQuery({queryKey:['range',id,last,range],queryFn:()=>api<View>(root+'performance?from='+since),enabled:Boolean(id&&since&&showPerformance),refetchInterval:60000})
- const v=locked ? undefined : showPerformance&&since?ranged.data??full.data:full.data
- useEffect(()=>{window.scrollTo(0,0);setDrill('');setFilter('')},[path,id])
- useEffect(()=>{
-   if (!mobile) return
-   const drawer=document.getElementById('workspace-navigation')
-   const main=document.getElementById('workspace-content')
-   const menu=document.querySelector<HTMLElement>('.menu')
-   if (!drawer||!main) return
-   const focusable=()=>Array.from(drawer.querySelectorAll<HTMLElement>('a[href],button:not([disabled])'))
-   const active=drawer.querySelector<HTMLElement>('[aria-current=page]')
-   main.inert=true
-   ;(active??focusable()[0])?.focus()
-   function dismiss(event:KeyboardEvent){
-     if(event.key==='Escape'){event.preventDefault();setMobile(false)}
-     if(event.key==='Tab'){
-       const items=focusable(),first=items[0],last=items.at(-1)
-       if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}
-       if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}
-     }
-   }
-   const desktop=matchMedia('(min-width: 801px)')
-   const closeOnDesktop=()=>{if(desktop.matches)setMobile(false)}
-   desktop.addEventListener('change',closeOnDesktop)
-   window.addEventListener('keydown',dismiss)
-   return ()=>{main.inert=false;window.removeEventListener('keydown',dismiss);desktop.removeEventListener('change',closeOnDesktop);if(!desktop.matches)menu?.focus()}
- },[mobile])
- useEffect(()=>{
-   if (!account.data?.signedIn) return
-   let last = 0
-   function active() {
-     if (Date.now()-last<60000) return
-     last=Date.now()
-     void api('session/touch','POST').catch(()=>qc.invalidateQueries({queryKey:['session']}))
-   }
-   window.addEventListener('pointerdown',active)
-   window.addEventListener('keydown',active)
-   return ()=>{window.removeEventListener('pointerdown',active);window.removeEventListener('keydown',active)}
- },[account.data?.signedIn,qc])
- useEffect(()=>{
-   if (account.data?.signedIn===false) {
-     setEditing(undefined)
-     setExportPath('')
-     if (!account.data.enrollmentRequired) setModal(current=>current==='auth'?current:'')
-     qc.removeQueries({predicate:q=>['audit','snapshots','trades','imports','history','passkeys','devices'].includes(String(q.queryKey[0])) || (['valuation','range'].includes(String(q.queryKey[0])) && list.data?.some(p=>p.id===q.queryKey[1]&&p.owner_id!==null)===true)})
-     void qc.invalidateQueries({queryKey:['portfolios']})
-   }
- },[account.data?.signedIn,account.data?.enrollmentRequired,qc])
- const detail=!!deep,page=detail?'Overview':nav.find(n=>n[1]===path)?.[0]||'Overview'
- const market=useQuery({queryKey:['market'],queryFn:()=>api('market-data'),enabled:page==='Market data'||page==='Settings',refetchInterval:60000})
- const [exportPath,setExportPath]=useState('')
- function confirmExport(path:string){setExportPath(path);setModal('export')}
- const snaps=useQuery({queryKey:['snapshots',id],queryFn:()=>api<any[]>(root+'snapshots'),enabled:page==='Reports'&&!!id})
- function refresh(){qc.invalidateQueries()}
- function create(){setModal(account.data?.enrollmentRequired?'security':account.data?.signedIn?'portfolio':'auth')}
- function change(h?:Position){if(!p?.owner_id){create();return}setEditing(h);setModal('holding')}
- function selectPortfolio(id:number){select(id);setModal('');setRange('ALL');refresh();go('/portfolios/'+id)}
- const title=page==='Overview'?(p?.name||'Portfolio overview'):page
- const titles:Record<string,string>={'Holdings':'Review positions, valuations and cost basis.','Performance':'Compare your holdings with the selected benchmark.','Risk analysis':'Explore drawdowns, concentration and hypothetical shocks.','Allocation':'Explore how capital is distributed across your portfolio.','Portfolios':'Manage your investment research portfolios.','Reports':'Export valuations and preserve portfolio snapshots.','Imports':'Add positions from a mapped CSV file.','Market data':'Inspect source coverage and observation dates.','Settings':'Manage your workspace preferences.'}
- return <div className="workspace"><a className="skipLink" href="#workspace-content">Skip to content</a><aside id="workspace-navigation" role={mobile?'dialog':undefined} aria-modal={mobile||undefined} aria-label="Workspace navigation" className={mobile?'open':''}><div className="brand">PortfolioIQ</div><nav className="navList" aria-label="Workspace">{nav.map(([label,url,Icon],i)=><React.Fragment key={url}>{[0,3,6].includes(i)&&<h5>{i===0?'Workspace':i===3?'Analytics':'Data & tools'}</h5>}<Link to={url} onClick={()=>{setMobile(false);setNotice('')}} aria-current={label===page?'page':undefined} className={label===page?'active':''}><Icon size={17}/>{label}</Link></React.Fragment>)}</nav><div className="account"><div className="avatar">{(account.data?.username||'D').slice(0,1).toUpperCase()}</div><div><b>{account.data?.username||'Demo visitor'}</b><button onClick={async()=>{if(account.data?.signedIn){await api('session/logout','POST');setMobile(false);qc.clear();select(0);go('/overview')}else {setMobile(false);setModal(account.data?.enrollmentRequired?'security':'auth')}}}>{account.data?.signedIn?'Sign out':'Sign in / register'}</button></div></div></aside>
-  {mobile&&<button className="scrim" aria-label="Close navigation" onClick={()=>setMobile(false)}/>}
- <main id="workspace-content" tabIndex={-1}><header><button className="menu" aria-controls="workspace-navigation" aria-expanded={mobile} aria-label="Toggle navigation" onClick={()=>setMobile(!mobile)}><PanelLeft size={18}/></button><span>Workspace</span><ChevronRight size={13}/><b>{page}</b><select aria-label="Active portfolio" value={id||''} onChange={e=>{select(Number(e.target.value));setRange('ALL');if(detail)go('/portfolios/'+e.target.value)}}>{visiblePortfolios?.map(x=><option key={x.id} value={x.id}>{x.name} · {x.currency}</option>)}</select><button className="themeSwitch" aria-label="Toggle light and dark theme" onClick={()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark')}><Sun size={17}/><Moon size={17}/></button></header><article key={path}>
- {offline && <div className="panel content" role="status">
-   {locked ? 'Offline. Reconnect to verify your session and view private portfolios.' : 'Offline. Market updates are paused. Previously loaded values may be out of date.'}
- </div>}
- {locked&&!offline&&!account.isError&&<p role="status">Verifying session…</p>}
- {!offline && (account.isError||list.isError||full.isError) && <div className="panel content" role="alert">
-   {locked ? 'Session verification failed. Private data is hidden.' : 'Workspace refresh failed. Previously loaded values may be out of date.'}
-   {' '}<button onClick={refresh}>Retry connection</button>
- </div>}
- {alert>0&&alert!==reviewed&&<div role="status" className="panel content">
-   A verification attempt failed or a recovery code was used. <Link to="/settings">Review account activity</Link>{' '}
-   <button onClick={()=>{sessionStorage.setItem('reviewedAlert',String(alert));setReviewed(alert)}}>Dismiss</button>
- </div>}<Suspense fallback={<div className="panel content" role="status">Loading charts…</div>}><div className="pageHead"><div><h1>{title}</h1>{page!=='Overview'&&<p>{titles[page]}</p>}</div>{p&&<button className="primary" onClick={()=>page==='Holdings'?change():page==='Portfolios'?create():p.owner_id?confirmExport(root+'report'):window.location.assign('/api/'+root+'report')}>{page==='Holdings'||page==='Portfolios'?<Plus size={16}/>:<Download size={16}/>} {page==='Holdings'?'Add holding':page==='Portfolios'?'New portfolio':'Export report'}</button>}</div>
- {page==='Market data'&&<MarketWatch holdings={v?.holdings||[]}/>}
- {!offline&&!locked&&!account.isError&&!list.isError&&!full.isError&&(!p||!v)&&
-   <div className="panel content" role="status">{list.isSuccess && !list.data.length ? 'No portfolios available.' : 'Loading portfolio…'}</div>}
- {p&&v&&<><div className="source"><span className="sourceTag">{v.freshness==='Historical fixture'?'Historical demo':v.freshness}</span><span>{v.source==='Teaching fixture'?'Sample prices':v.source} · As of {v.asOf||'unavailable'} · {p.currency}</span>{showPerformance&&since&&ranged.isPending&&<span role="status">Updating period…</span>}</div>
- {showPerformance&&since&&ranged.isError&&<div role="alert">Showing full history. <button onClick={()=>ranged.refetch()}>Retry selected period</button></div>}
- {page==='Overview'&&<><Metrics v={v} p={p}/><div className="split"><Performance v={v} bench={p.benchmark} range={ranged.data||!since?range:'ALL'} setRange={setRange}/><Allocation v={v} field="symbol"/></div><MarketWatch holdings={v.holdings}/><section className="panel"><div className="panelHead"><div><h2>Portfolio holdings</h2><p>{v.holdings.length} positions in {p.name}</p></div><Link to="/holdings">View holdings <ArrowUpRight size={14}/></Link></div><Table rows={v.holdings} currency={p.currency}/></section><Movers v={v}/>{detail&&<Transactions p={p}/>}{detail&&<section className="panel content"><h2>Portfolio activity</h2><History scope={account.data?.username||'demo'} path={root+'audit'}/></section>}</>}
- {page==='Portfolios'&&<section className="panel content"><h2>Your portfolios</h2>{visiblePortfolios?.map(x=><button className="portfolioRow" onClick={()=>selectPortfolio(x.id)} key={x.id}><Landmark/><b>{x.name}</b><span>{x.owner_id?'Private':'Read-only demo'} · {x.currency} · {x.benchmark} · {new Date(x.updated_at).toLocaleDateString()}</span><ChevronRight size={16}/></button>)}</section>}
- {page==='Holdings'&&<section className="panel"><div className="panelHead"><h2>Positions</h2><input placeholder="Search symbol or name" aria-label="Search holdings" value={filter} onChange={e=>setFilter(e.target.value)}/></div><Table rows={v.holdings.filter(h=>(h.symbol+h.name).toLowerCase().includes(filter.toLowerCase()))} currency={p.currency} edit={p.owner_id?h=>change(h):undefined}/></section>}
- {page==='Performance'&&<><Metrics v={v} p={p}/><select aria-label="Return series" value={period} onChange={e=>setPeriod(e.target.value)}><option value="performance">Cumulative price return</option><option value="daily">Daily return</option></select><Performance v={v} bench={p.benchmark} range={ranged.data||!since?range:'ALL'} setRange={setRange} mode={period}/><section className="panel content"><h2>Benchmark comparison</h2><p>Benchmark {pct(v.metrics.benchmarkReturn,true)} · Excess return {pct(v.metrics.excess,true)}</p><p>Applies today’s quantities to aligned historical closes, starting at the latest recorded acquisition date. Price returns exclude dividends, fees and external cash flows.</p></section></>}
- {page==='Risk analysis'&&<><section className="panel content"><h2>Risk measures</h2><p>{v.metrics.observations} aligned return observations · {v.series[0]?.day} – {v.series.at(-1)?.day}</p><div className="riskGrid">{Object.entries({Volatility:pct(v.metrics.volatility),'Max drawdown':pct(v.metrics.drawdown),'Top-five share':pct(v.topFive),Beta:v.metrics.beta?.toFixed(2)??'—',Correlation:v.metrics.correlation?.toFixed(2)??'—'}).map(([k,n])=><div key={k}><small>{k}</small><strong>{n}</strong></div>)}</div><p>Sample daily volatility annualized using 252 sessions. Beta and correlation require 20 aligned returns and nonzero benchmark variance.</p></section><Performance v={v} bench={p.benchmark} range={ranged.data||!since?range:'ALL'} setRange={setRange} mode="drawdown"/><section className="panel content"><h2>Hypothetical price shock</h2><label>Shock to all non-cash positions · {shock}%<input type="range" min="-50" max="50" value={shock} onChange={e=>setShock(+e.target.value)}/></label><p>Scenario change assuming constant FX: {money(v.total==null?null:v.holdings.reduce((n,h)=>n+(h.kind==='Cash'?0:h.value||0),0)*shock/100,p.currency)}</p></section></>}
- {page==='Allocation'&&<><select value={field} aria-label="Group allocation by" onChange={e=>{setField(e.target.value as typeof field);setDrill('')}}>{['sector','kind','geography','currency','symbol'].map(x=><option key={x}>{x}</option>)}</select><div className="split reversed"><Allocation v={v} field={field} drill={setDrill}/><section className="panel"><div className="panelHead"><h2>{drill||'All positions'}</h2>{drill&&<button onClick={()=>setDrill('')}>Clear</button>}</div><Table rows={v.holdings.filter(h=>!drill||h[field]===drill)} currency={p.currency}/></section></div></>}
- {page==='Imports'&&<Imports key={id} p={p} edit={create} updated={refresh}/>}
- {page==='Market data'&&<section className="panel content"><h2>Data coverage</h2>
- {market.isError&&<button onClick={()=>market.refetch()}>Coverage unavailable. Retry</button>}
- {market.isPending&&<p role="status">Checking coverage…</p>}
- {market.data&&<><p>Alpha Vantage · {market.data?.configured?'Configured':'API key required'} · End-of-day raw close</p><div className="tableScroll"><table><thead><tr>{['Symbol','Source','Status','Price date','Last successful refresh'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{market.data?.instruments.map((x:any)=><tr key={x.symbol}><td>{x.symbol}</td><td>{x.source}</td><td>{x.status||x.source}</td><td>{x.as_of||'—'}</td><td>{x.succeeded_at||'—'}</td></tr>)}</tbody></table></div></>}</section>}
- {page==='Reports'&&<section className="panel content"><h2>Valuation snapshots</h2><p>Daily snapshots retain the portfolio, positions and calculation version. Save a copy of the current valuation for comparison.</p><button onClick={async()=>{if(!p.owner_id){create();return}try{await api(root+'snapshots','POST');refresh();setNotice('Snapshot saved.')}catch(e){setNotice((e as Error).message)}}}>Save snapshot</button>{notice&&<p>{notice}</p>}{snaps.isPending&&<p role="status">Loading snapshots…</p>}
- {snaps.isError&&<button onClick={()=>snaps.refetch()}>Retry snapshots</button>}
- {snaps.isSuccess&&!snaps.data.length&&<p>No snapshots saved yet.</p>}
- {snaps.data?.map(s=><p key={s.id}><button onClick={()=>confirmExport(root+'snapshots/'+s.id)}>Snapshot #{s.id}</button> · {s.as_of} · Method v{s.version}</p>)}</section>}
- {page==='Settings'&&account.data?.signedIn&&<SecuritySettings account={account.data} updated={refresh}/>}
- {page==='Settings'&&<section className="panel content"><h2>Workspace settings</h2><label>Appearance<select value={theme} onChange={e=>setTheme(e.target.value)}><option value="light">Light · Parchment &amp; Oxblood</option><option value="dark">Dark</option><option value="system">Match system</option></select></label><label className="check"><input type="checkbox" checked={motion} onChange={e=>setMotion(e.target.checked)}/>Reduce motion</label><h3>Portfolio configuration</h3><p>{p.name} · {p.currency} · {p.benchmark}</p><button onClick={()=>p.owner_id?setModal('settings'):create()}>Manage portfolio</button><h3>Market refresh</h3><p>End-of-day observations refresh automatically when the server has a provider key. Provider key {market.data?.configured?'configured':'unconfigured'}.</p><button onClick={()=>{refresh();setNotice('Workspace data reloaded.')}}>Reload workspace data</button>{notice&&<p>{notice}</p>}</section>}
- </>}</Suspense></article></main>{modal&&!locked&&<Dialog title={modal==='security'?'Secure your workspace':modal==='export'?'Confirm private export':modal==='auth'?'Your workspace':modal==='portfolio'?'New portfolio':modal==='settings'?'Portfolio settings':editing?'Edit holding':'Add holding'} close={()=>setModal('')}>{modal==='auth'?<Login done={pending=>{refresh();setModal(pending?'security':'portfolio')}}/>:modal==='security'&&account.data?<SecuritySettings account={account.data} updated={()=>{refresh();setModal('portfolio')}}/>:modal==='export'?<SubmitForm label="Confirm and export" submit={async f=>{await api('session/reauth','POST',Object.fromEntries(f));setModal('');window.location.assign('/api/'+exportPath)}}><ProofFields mfa={!!account.data?.mfaEnabled}/></SubmitForm>:modal==='portfolio'||modal==='settings'?<PortfolioForm p={modal==='settings'?p:undefined} done={selectPortfolio}/>:p&&<HoldingForm p={p} h={editing} done={()=>{setModal('');refresh()}}/>}</Dialog>}</div>
+import { Research, Breakdown } from './features/Research'
+import { Reports, downloadReport } from './features/Reports'
+import { Coverage, type CoverageData } from './features/Coverage'
+import { Method } from './components/Analytics'
+import { useDrawer, useActivity } from './services/workspace'
+const nav = [
+  ['Overview', '/overview', LayoutDashboard],
+  ['Portfolios', '/portfolios', BriefcaseBusiness],
+  ['Holdings', '/holdings', Layers3],
+  ['Performance', '/analytics/performance', LineChart],
+  ['Risk analysis', '/analytics/risk', Activity],
+  ['Allocation', '/allocation', PieChart],
+  ['Imports', '/imports', Upload],
+  ['Market data', '/market-data', Database],
+  ['Reports', '/reports', FileText],
+  ['Settings', '/settings', Settings],
+] as const
+function App() {
+  const path = useLocation().pathname,
+    go = useNavigate(),
+    qc = useQueryClient()
+  const [selection, select] = useState(0),
+    [modal, setModal] = useState(''),
+    [editing, setEditing] = useState<Position>(),
+    [range, setRange] = useState('ALL'),
+    [theme, setTheme] = useState(localStorage.getItem('theme') || 'light'),
+    [motion, setMotion] = useState(localStorage.getItem('motion') === 'off'),
+    [notice, setNotice] = useState('')
+  useEffect(() => {
+    const mq = matchMedia('(prefers-color-scheme: dark)')
+    function apply() {
+      const active = theme === 'system' ? (mq.matches ? 'dark' : 'light') : theme
+      document.documentElement.dataset.theme = active
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', active === 'dark' ? '#1A2C3A' : '#102640')
+    }
+    apply()
+    mq.addEventListener('change', apply)
+    localStorage.setItem('theme', theme)
+    return () => mq.removeEventListener('change', apply)
+  }, [theme])
+  useEffect(() => {
+    document.documentElement.dataset.motion = motion ? 'off' : 'on'
+    localStorage.setItem('motion', motion ? 'off' : 'on')
+  }, [motion])
+  const account = useQuery({
+    queryKey: ['session'],
+    queryFn: () => api<Account>('session'),
+    refetchInterval: 30000,
+    refetchOnWindowFocus: 'always',
+    retry: false,
+  })
+  const [verifyAfter, setVerifyAfter] = useState(0)
+  const identity = account.data?.username
+  useEffect(() => {
+    function recheck() {
+      if (!account.data?.signedIn) return
+      setVerifyAfter(Date.now())
+      void account.refetch()
+    }
+    window.addEventListener('portfolio-session-check', recheck)
+    return () => window.removeEventListener('portfolio-session-check', recheck)
+  }, [account.data?.signedIn, account.refetch])
+  const [owner, setOwner] = useState<string>()
+  const [exportPath, setExportPath] = useState('')
+  const [offline, setOffline] = useState(!navigator.onLine)
+  useEffect(() => {
+    function handleNetworkChange() {
+      setOffline(!navigator.onLine)
+      if (navigator.onLine) {
+        setVerifyAfter(Date.now())
+        void account.refetch().then((result) => {
+          if (result.isSuccess) void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'session' })
+        })
+      }
+    }
+    window.addEventListener('online', handleNetworkChange)
+    window.addEventListener('offline', handleNetworkChange)
+    return () => {
+      window.removeEventListener('online', handleNetworkChange)
+      window.removeEventListener('offline', handleNetworkChange)
+    }
+  }, [qc, account.refetch])
+  const [reviewed, setReviewed] = useState(Number(sessionStorage.getItem('reviewedAlert') || 0))
+  const alert = account.data?.securityAlert || 0
+  const locked = Boolean(
+    (account.data?.signedIn || account.data?.enrollmentRequired) &&
+    (offline || account.isError || account.dataUpdatedAt < verifyAfter),
+  )
+  const list = useQuery({
+    queryKey: ['portfolios', identity, account.data?.signedIn],
+    queryFn: () => api<Portfolio[]>('portfolios'),
+    enabled: !!identity && !locked,
+  })
+  const visiblePortfolios =
+    locked || owner !== identity
+      ? []
+      : list.data?.filter((x) => account.data?.signedIn || x.owner_id === null)
+  const deep = path.match(/^\/portfolios\/(\d+)$/),
+    p =
+      visiblePortfolios?.find((x) => x.id === (deep ? Number(deep[1]) : selection)) ||
+      (deep ? undefined : visiblePortfolios?.[0])
+  const id = p?.id,
+    root = 'portfolios/' + id + '/',
+    full = useQuery({
+      queryKey: ['valuation', id],
+      queryFn: () => api<View>(root + 'valuation'),
+      enabled: !!id,
+      refetchInterval: 60000,
+    })
+  const last = full.data?.series.at(-1)?.day || '',
+    since = periodStart(last, range)
+  const showPerformance =
+    Boolean(deep) || ['/', '/overview', '/analytics/performance', '/analytics/risk'].includes(path)
+  const ranged = useQuery({
+    queryKey: ['range', id, last, range],
+    queryFn: () => api<View>(root + 'performance?from=' + since),
+    enabled: Boolean(id && since && showPerformance),
+    refetchInterval: 60000,
+  })
+  // Keep current holdings and daily movement separate from the historical window.
+  const v = locked ? undefined : full.data
+  const comparison =
+    v && showPerformance && since && ranged.data && !ranged.isError
+      ? {
+          ...v,
+          series: ranged.data.series,
+          metrics: ranged.data.metrics,
+          dailyChange: ranged.data.dailyChange,
+        }
+      : v
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    setNotice('')
+  }, [path, id])
+  const [railCompact, setRailCompact] = useState(() => {
+    try { return localStorage.getItem('portfolioiq.rail') === 'compact' } catch { return false }
+  })
+  const railName = railCompact ? 'Expand sidebar' : 'Collapse sidebar'
+  function changeRail() {
+    setRailCompact(!railCompact)
+    try { localStorage.setItem('portfolioiq.rail', railCompact ? 'expanded' : 'compact') } catch { /* Session only */ }
+  }
+  const { mobile, setMobile } = useDrawer()
+  useActivity(!!account.data?.signedIn && !locked)
+  useEffect(() => {
+    if (!identity || owner === identity) return
+    setOwner(identity)
+    setEditing(undefined)
+    setExportPath('')
+    setNotice('')
+    select(0)
+    setRange('ALL')
+    setMobile(false)
+    setModal(account.data?.enrollmentRequired ? 'security' : '')
+    if (owner) {
+      qc.removeQueries({
+        predicate: (q) =>
+          q.queryKey[0] !== 'session' && !(q.queryKey[0] === 'portfolios' && q.queryKey[1] === identity),
+      })
+      go(account.data?.signedIn ? '/portfolios' : '/overview', { replace: true })
+    }
+  }, [identity, owner, qc, account.data, go])
+  const activeRange = since && ranged.data && !ranged.isError ? range : 'ALL'
+  useEffect(() => {
+    if (deep && p && p.id === Number(deep[1])) select(p.id)
+  }, [path, id])
+  const detail = !!deep,
+    page = detail ? 'Overview' : nav.find((n) => n[1] === path)?.[0] || 'Overview'
+  const market = useQuery({
+    queryKey: ['market'],
+    queryFn: () => api<CoverageData>('market-data'),
+    enabled: page === 'Market data' || page === 'Settings',
+    refetchInterval: 60000,
+  })
+  function confirmExport(path: string) {
+    setExportPath(path)
+    setModal('export')
+  }
+  async function exportCurrent() {
+    if (p?.owner_id) {
+      confirmExport(root + 'report')
+      return
+    }
+    try {
+      await downloadReport(root + 'report')
+    } catch (e) {
+      setNotice((e as Error).message)
+    }
+  }
+  async function signOut() {
+    setMobile(false)
+    try {
+      await api('session/logout', 'POST')
+      await qc.cancelQueries()
+      setVerifyAfter(Date.now())
+      await account.refetch()
+    } catch {
+      setNotice('Could not sign out. Check the connection and try again.')
+    }
+  }
+  function refresh() {
+    qc.invalidateQueries()
+  }
+  function create() {
+    setModal(account.data?.enrollmentRequired ? 'security' : account.data?.signedIn ? 'portfolio' : 'auth')
+  }
+  function change(h?: Position) {
+    if (!p?.owner_id) {
+      create()
+      return
+    }
+    setEditing(h)
+    setModal('holding')
+  }
+  function selectPortfolio(id: number) {
+    select(id)
+    setModal('')
+    setRange('ALL')
+    refresh()
+    go('/portfolios/' + id)
+  }
+  const title = page === 'Overview' ? p?.name || 'Portfolio overview' : page
+  return (
+    <div className="workspace" data-compact={railCompact}>
+      <a className="skipLink" href="#workspace-content">
+        Skip to content
+      </a>
+      <aside
+        id="workspace-navigation"
+        role={mobile ? 'dialog' : undefined}
+        aria-modal={mobile || undefined}
+        aria-label="Workspace navigation"
+        className={mobile ? 'open' : ''}
+      >
+        <div className="brand">PortfolioIQ</div>
+        <button type="button" className="railToggle" onClick={changeRail} aria-expanded={!railCompact}
+          aria-label={railName} title={railName}><RailChevron size={18} aria-hidden="true"/></button>
+        <nav className="navList" aria-label="Workspace">
+          {nav.map(([label, url, Icon], i) => (
+            <React.Fragment key={url}>
+              {[0, 3, 6].includes(i) && (
+                <div className="navGroup">
+                  {i === 0 ? 'Workspace' : i === 3 ? 'Analytics' : 'Data & tools'}
+                </div>
+              )}
+              <Link
+                title={label} aria-label={label} to={url}
+                onClick={() => {
+                  setMobile(false)
+                  setNotice('')
+                }}
+                aria-current={label === page ? 'page' : undefined}
+                className={label === page ? 'active' : ''}
+              >
+                <Icon size={17} />
+                {label}
+              </Link>
+            </React.Fragment>
+          ))}
+        </nav>
+        <div className="account">
+          <div className="avatar">
+            {(locked ? '•' : account.data?.username || 'D').slice(0, 1).toUpperCase()}
+          </div>
+          <div>
+            <b>{locked ? 'Locked' : account.data?.username || 'Demo visitor'}</b>
+            <button
+              aria-label={account.data?.signedIn ? 'Sign out' : 'Sign in / register'}
+              title={account.data?.signedIn ? 'Sign out' : 'Sign in / register'}
+              onClick={async () => {
+                if (account.data?.signedIn) {
+                  await signOut()
+                } else {
+                  setMobile(false)
+                  setModal(account.data?.enrollmentRequired ? 'security' : 'auth')
+                }
+              }}
+            >
+              <RailAccount className="rail-account-icon" size={18} aria-hidden="true" />
+              {account.data?.signedIn ? 'Sign out' : 'Sign in / register'}
+            </button>
+          </div>
+        </div>
+      </aside>
+      {mobile && <button className="scrim" aria-label="Close navigation" onClick={() => setMobile(false)} />}
+      <main id="workspace-content" tabIndex={-1}>
+        <header>
+          <button
+            className="menu"
+            aria-controls="workspace-navigation"
+            aria-expanded={mobile}
+            aria-label="Toggle navigation"
+            onClick={() => setMobile(!mobile)}
+          >
+            <Menu size={20} />
+          </button>
+          <span className="mobileName">PortfolioIQ</span>
+          <select
+            aria-label="Active portfolio"
+            value={id || ''}
+            onChange={(e) => {
+              select(Number(e.target.value))
+              setRange('ALL')
+              if (detail) go('/portfolios/' + e.target.value)
+              else if (page === 'Allocation') go('/allocation')
+            }}
+          >
+            {!p && (
+              <option value="" disabled>
+                Select portfolio
+              </option>
+            )}
+            {visiblePortfolios?.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name} · {x.currency}
+              </option>
+            ))}
+          </select>
+          <button
+            className="themeSwitch"
+            aria-label="Toggle light and dark theme"
+            onClick={() => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark')}
+          >
+            <Sun size={17} />
+            <Moon size={17} />
+          </button>
+        </header>
+        <article
+          className={page === 'Overview' ? 'overview' : 'chapter'}
+          data-page={page}
+          key={path + identity}
+        >
+          {offline && (
+            <div className="panel content" role="status">
+              {locked
+                ? 'Offline. Reconnect to verify your session and view private portfolios.'
+                : 'Offline. Market updates are paused. Previously loaded values may be out of date.'}
+            </div>
+          )}
+          {locked && !offline && !account.isError && <p role="status">Verifying session…</p>}
+          {!offline && (account.isError || list.isError || full.isError) && (
+            <div className="panel content" role="alert">
+              {locked
+                ? 'Session verification failed. Private data is hidden.'
+                : 'Workspace refresh failed. Previously loaded values may be out of date.'}{' '}
+              <button onClick={refresh}>Retry connection</button>
+            </div>
+          )}
+          {notice && !locked && (
+            <p className="panel content" role="status">
+              {notice}
+            </p>
+          )}
+          {!locked && alert > 0 && alert !== reviewed && (
+            <div role="status" className="panel content">
+              A verification attempt failed or a recovery code was used.{' '}
+              <Link to="/settings">Review account activity</Link>{' '}
+              <button
+                onClick={() => {
+                  sessionStorage.setItem('reviewedAlert', String(alert))
+                  setReviewed(alert)
+                }}
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+          <Suspense
+            fallback={
+              <div className="panel content" role="status">
+                Loading charts…
+              </div>
+            }
+          >
+            <div className="pageHead">
+              <div>
+                <h1>{title}</h1>
+                {page === 'Overview' && v && (
+                  <div className="dateline">
+                    <span>
+                      {v.source === 'Teaching fixture' ? 'Historical demo · teaching data' : v.source}
+                    </span>
+                    <span>{v.asOf ? 'Oldest price ' + v.asOf : 'No prices'}</span>
+                    <span>
+                      {v.holdings.length} positions · {p?.currency}
+                    </span>
+                    {v.freshness !== 'Historical fixture' && v.holdings.length > 0 && (
+                      <span>{v.freshness}</span>
+                    )}
+                  </div>
+                )}
+                {page !== 'Overview' && p && v && (
+                  <div className="dateline">
+                    {page === 'Market data' ? (
+                      <>
+                        <span>Exchange trades</span>
+                        <span>End-of-day price coverage</span>
+                      </>
+                    ) : page === 'Settings' ? (
+                      <>
+                        <span>{account.data?.signedIn ? 'Private workspace' : 'Demo visitor'}</span>
+                        <span>Appearance and security</span>
+                      </>
+                    ) : page === 'Portfolios' ? (
+                      <>
+                        <span>{visiblePortfolios?.length} available</span>
+                        <span>{visiblePortfolios?.filter((item) => item.owner_id).length} private</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>
+                          {v.source === 'Teaching fixture' ? 'Historical demo · teaching data' : v.source}
+                        </span>
+                        <span>
+                          {p.name} · {p.currency}
+                        </span>
+                        <span>{v.asOf ? 'Oldest price ' + v.asOf : 'No prices'}</span>
+                        {v.freshness !== 'Historical fixture' && !!v.holdings.length && (
+                          <span>{v.freshness}</span>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+              {p && !['Settings', 'Imports', 'Market data'].includes(page) && (
+                <button
+                  className="primary"
+                  aria-label={
+                    page === 'Holdings'
+                      ? 'Add holding'
+                      : page === 'Portfolios'
+                        ? 'New portfolio'
+                        : 'Export report'
+                  }
+                  onClick={() =>
+                    page === 'Holdings' ? change() : page === 'Portfolios' ? create() : exportCurrent()
+                  }
+                >
+                  {page === 'Holdings' || page === 'Portfolios' ? <Plus size={16} /> : <Download size={16} />}{' '}
+                  {page === 'Holdings'
+                    ? 'Add holding'
+                    : page === 'Portfolios'
+                      ? 'New portfolio'
+                      : 'Export report'}
+                </button>
+              )}
+            </div>
+            {page === 'Market data' && !locked && <MarketWatch holdings={v?.holdings || []} />}
+            {!offline && !locked && !account.isError && !list.isError && !full.isError && (!p || !v) && (
+              <div className="panel content" role="status">
+                {deep && list.isSuccess && !list.isFetching && !p ? (
+                  <>
+                    This portfolio is unavailable. <Link to="/portfolios">Choose a portfolio</Link>
+                  </>
+                ) : list.isSuccess && !list.data.length ? (
+                  <button onClick={create}>Create a portfolio</button>
+                ) : (
+                  'Loading portfolio…'
+                )}
+              </div>
+            )}
+            {p && v && (
+              <>
+                {showPerformance && since && ranged.isPending && (
+                  <span role="status" className="periodStatus">
+                    Loading {range} comparison…
+                  </span>
+                )}
+                {showPerformance && since && ranged.isError && (
+                  <div role="alert">
+                    Showing full history.{' '}
+                    <button onClick={() => ranged.refetch()}>Retry selected period</button>
+                  </div>
+                )}
+                {v.freshness === 'Stale' && (
+                  <p className="panel content" role="status">
+                    Stale valuation. At least one price is over four calendar days old.{' '}
+                    <Link to="/market-data">Review coverage</Link>
+                  </p>
+                )}
+                {v.total == null && v.holdings.length > 0 && (
+                  <p className="panel content" role="status">
+                    Missing prices or same-day FX. Priced subtotal {money(v.pricedSubtotal, p.currency)}{' '}
+                    excludes unpriced positions. <Link to="/market-data">Review coverage</Link>
+                  </p>
+                )}
+                {!v.holdings.length &&
+                  ['Overview', 'Holdings', 'Performance', 'Risk analysis', 'Allocation'].includes(page) && (
+                    <section className="panel content">
+                      <h2>No positions yet</h2>
+                      <p>
+                        Add a holding or import a CSV to calculate market value. Performance needs two aligned
+                        dates.
+                      </p>
+                      <button onClick={() => change()}>Add first holding</button>{' '}
+                      <Link to="/imports">Import CSV</Link>
+                    </section>
+                  )}
+                {showPerformance && !!v.holdings.length && comparison && (
+                  <Research
+                    key={id}
+                    page={page}
+                    p={p}
+                    v={comparison}
+                    daily={v}
+                    range={activeRange}
+                    setRange={setRange}
+                  />
+                )}
+                {detail && (
+                  <>
+                    <div className="folio activity">
+                      <Transactions p={p} />
+                      <section className="panel content">
+                        <h2>Portfolio activity</h2>
+                        <History scope={account.data?.username || 'demo'} path={root + 'audit'} />
+                      </section>
+                    </div>
+                  </>
+                )}
+                {page === 'Portfolios' && (
+                  <Directory p={p} v={v} list={visiblePortfolios ?? []} open={selectPortfolio} />
+                )}
+                {page === 'Holdings' && !!v.holdings.length && (
+                  <Holdings key={id} p={p} v={v} edit={p.owner_id ? change : undefined} />
+                )}
+                {page === 'Allocation' && !!v.holdings.length && <Breakdown key={id} p={p} v={v} />}
+                {page === 'Imports' && <Imports key={id} p={p} edit={create} updated={refresh} />}
+                {page === 'Market data' && <Coverage market={market} />}
+                {page === 'Reports' && (
+                  <Reports key={id} p={p} v={v} create={create} confirmExport={confirmExport} />
+                )}
+                {page === 'Settings' && (
+                  <div className="folio settings">
+                    <section className="panel content preferences">
+                      <div className="rubric">Preferences</div>
+                      <h2>Workspace settings</h2>
+                      <div className="swatches" aria-hidden="true" key={theme}>
+                        <i />
+                        <i />
+                        <i />
+                        <i />
+                        <i />
+                      </div>
+                      <label>
+                        Appearance
+                        <select value={theme} onChange={(e) => setTheme(e.target.value)}>
+                          <option value="light">Light · Oxford &amp; Parchment</option>
+                          <option value="dark">Dark · French Blue &amp; Porcelain</option>
+                          <option value="system">Match system</option>
+                        </select>
+                      </label>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={motion}
+                          onChange={(e) => setMotion(e.target.checked)}
+                        />
+                        Reduce motion
+                      </label>
+                      <h3>Portfolio configuration</h3>
+                      <p>
+                        {p.name} · {p.currency} · {p.benchmark}
+                      </p>
+                      <button onClick={() => (p.owner_id ? setModal('settings') : create())}>
+                        Manage portfolio
+                      </button>
+                      <h3>Market refresh</h3>
+                      <p>
+                        End-of-day observations refresh automatically when the server has a provider key.
+                        Provider key{' '}
+                        {market.data
+                          ? market.data.configured
+                            ? 'configured'
+                            : 'unconfigured'
+                          : 'status unavailable'}
+                        .
+                      </p>
+                      <button
+                        onClick={() => {
+                          refresh()
+                          setNotice('Workspace refresh requested.')
+                        }}
+                      >
+                        Reload workspace data
+                      </button>
+                    </section>
+                    {!account.data?.signedIn && (
+                      <section className="panel content guestSecurity">
+                        <div className="rubric">Sign-in methods</div>
+                        <h2>Account security</h2>
+                        <p>Sign in to manage authenticators, passkeys and active sessions.</p>
+                        <button onClick={create}>Sign in or register</button>
+                      </section>
+                    )}
+                    {account.data?.signedIn && (
+                      <SecuritySettings key={identity} account={account.data} updated={refresh} />
+                    )}
+                  </div>
+                )}{' '}
+              </>
+            )}
+          </Suspense>
+        </article>
+      </main>
+      {modal && !locked && owner === identity && (
+        <Dialog
+          title={
+            modal === 'security'
+              ? 'Secure your workspace'
+              : modal === 'export'
+                ? 'Confirm private export'
+                : modal === 'auth'
+                  ? 'Your workspace'
+                  : modal === 'portfolio'
+                    ? 'New portfolio'
+                    : modal === 'settings'
+                      ? 'Portfolio settings'
+                      : editing
+                        ? 'Edit holding'
+                        : 'Add holding'
+          }
+          close={() => setModal('')}
+        >
+          {modal === 'auth' ? (
+            <Login
+              done={() => {
+                setModal('')
+                void account.refetch()
+              }}
+            />
+          ) : modal === 'security' && account.data ? (
+            <SecuritySettings
+              account={account.data}
+              updated={() => {
+                refresh()
+                setModal('')
+                go('/portfolios')
+              }}
+            />
+          ) : modal === 'export' ? (
+            <SubmitForm
+              label="Confirm and export"
+              submit={async (f) => {
+                await api('session/reauth', 'POST', Object.fromEntries(f))
+                await downloadReport(exportPath)
+                setModal('')
+              }}
+            >
+              <p>
+                {exportPath.includes('snapshots/')
+                  ? 'Download saved snapshot (JSON)'
+                  : 'Download current valuation (CSV)'}{' '}
+                · {p?.name}
+              </p>
+              <ProofFields mfa={!!account.data?.mfaEnabled} />
+            </SubmitForm>
+          ) : modal === 'portfolio' || modal === 'settings' ? (
+            <PortfolioForm p={modal === 'settings' ? p : undefined} done={selectPortfolio} />
+          ) : (
+            p && (
+              <HoldingForm
+                p={p}
+                h={editing}
+                done={() => {
+                  setModal('')
+                  refresh()
+                }}
+              />
+            )
+          )}
+        </Dialog>
+      )}
+    </div>
+  )
 }
-const client=new QueryClient({defaultOptions:{queries:{retry:1,staleTime:15000}}})
-createRoot(document.getElementById('root')!).render(<QueryClientProvider client={client}><BrowserRouter><App/></BrowserRouter></QueryClientProvider>)
-
-
+const client = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15000 } } })
+createRoot(document.getElementById('root')!).render(
+  <QueryClientProvider client={client}>
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
+  </QueryClientProvider>,
+)

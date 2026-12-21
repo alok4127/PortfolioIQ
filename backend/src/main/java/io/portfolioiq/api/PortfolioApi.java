@@ -8,7 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.*;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.util.*;
 import java.time.*;
 import java.math.*;
@@ -36,10 +36,10 @@ public class PortfolioApi {
   return rows;
  }
  @GetMapping("/portfolios/{id}") public Object one(@PathVariable long id,HttpServletRequest r){return access(id,r,false);}
- record Config(String name,String currency,String benchmark,boolean sample){}
+ record Config(String name,String currency,String benchmark,Boolean sample){}
  void validate(Config c){if(c.name()==null||c.name().isBlank()||c.name().length()>80||!Set.of("USD","INR").contains(Objects.toString(c.currency(),""))||!Set.of("IQ100","SPY").contains(Objects.toString(c.benchmark(),""))||("SPY".equals(c.benchmark())&&!"USD".equals(c.currency())))throw bad("Choose a name, supported currency and compatible benchmark");}
  @PostMapping("/portfolios") @Transactional public Object create(@RequestBody Config c,HttpServletRequest r){long uid=require(r);validate(c);
-  var p=portfolios.saveAndFlush(new Portfolio(uid,"Private",c.currency(),c.benchmark()));records.name(uid,p.id,c.name().trim());if(c.sample()&&c.benchmark().equals("IQ100"))for(var row:db.queryForList("select * from holding where portfolio_id=(select id from portfolio where owner_id is null)"))records.save(p.id,null,records.holding(row));
+  var p=portfolios.saveAndFlush(new Portfolio(uid,"Private",c.currency(),c.benchmark()));records.name(uid,p.id,c.name().trim());if(Boolean.TRUE.equals(c.sample())&&c.benchmark().equals("IQ100"))for(var row:db.queryForList("select * from holding where portfolio_id=(select id from portfolio where owner_id is null)"))records.save(p.id,null,records.holding(row));
   log(p.id,"Portfolio created",c.name().trim());return Map.of("id",p.id);}
  @PatchMapping("/portfolios/{id}") @Transactional public Object update(@PathVariable long id,@RequestBody Config c,HttpServletRequest r){var p=access(id,r,true);validate(c);if(!p.get("benchmark").equals(c.benchmark())&&db.queryForObject("select count(*) from holding where portfolio_id=?",Integer.class,id)>0)throw bad("Switch data source on an empty portfolio");records.name(require(r),id,c.name().trim());db.update("update portfolio set currency=?,benchmark=? where id=?",c.currency(),c.benchmark(),id);log(id,"Settings updated",c.name().trim());return Map.of("id",id);}
  Map<String,Map<String,Object>> catalog(){var map=new LinkedHashMap<String,Map<String,Object>>();for(var row:db.queryForList("select * from instrument order by symbol"))map.put((String)row.get("symbol"),row);return map;}
@@ -55,6 +55,13 @@ public class PortfolioApi {
  @PostMapping("/portfolios/{id}/imports") @Transactional public Object imports(@PathVariable long id,@RequestBody ImportRequest req,HttpServletRequest r)throws Exception{
   var p=access(id,r,true);var rows=CsvTable.parse(req.csv());var keys=List.of("symbol","quantity","average_cost","trade_date");var mapping=req.mapping()==null?Map.<String,String>of():req.mapping();var cols=keys.stream().map(k->rows.getFirst().indexOf(mapping.getOrDefault(k,k))).toList();
   if(cols.get(0)<0||cols.get(1)<0)throw bad("Map both symbol and quantity");
+  var selected = new HashSet<Integer>();
+  for (int i = 0; i < keys.size(); i++) {
+   int column = cols.get(i);
+   if (column >= 0 && !selected.add(column)) throw bad("Use a different CSV column for each field");
+   if (column < 0 && !Objects.toString(mapping.get(keys.get(i)), "").isBlank())
+    throw bad("Mapped column not found for " + keys.get(i));
+  }
   String checksum=hash(req.csv()+"\n"+cols);var old=db.queryForList("select * from import_job where portfolio_id=? and checksum=?",id,checksum);
   log(id,"Portfolio access requested",req.commit()?"Import submitted":"Import preview");
   if(!old.isEmpty())return Map.of("duplicate",true,"job",old.getFirst(),"errors",List.of(),"preview",List.of());
@@ -90,7 +97,7 @@ public class PortfolioApi {
   return json.readTree(decoded);}
  @PostMapping("/portfolios/{id}/snapshots") @Transactional public Object save(@PathVariable long id,HttpServletRequest r)throws Exception{var p=access(id,r,true);return storeSnapshot(id,p);}
  public Object storeSnapshot(long id,Map<String,Object> p)throws Exception{var v=analytics.calculate(p,LocalDate.MIN,LocalDate.MAX);if(v.total()==null)throw bad("A complete valuation is required");var payload=json.writeValueAsString(Map.of("portfolio",p,"valuation",v,"version","1.0"));var fp=hash(payload);if(db.queryForObject("select count(*) from snapshot where portfolio_id=? and fingerprint=?",Integer.class,id,fp)==0){db.update("insert into snapshot(portfolio_id,as_of,version,payload,fingerprint,private_payload) values(?,?,?,?,?,?)",id,v.asOf(),"1.0","{}",fp,records.seal("snapshot:"+id+":"+fp,payload));log(id,"Snapshot saved","Valuation as of "+v.asOf());}return Map.of("saved",true);}
- static String cell(Object v){String s=v==null?"":v.toString();if(v instanceof String&&s.stripLeading().matches("^[=+@\\-].*"))s="'"+s;return "\""+s.replace("\"","\"\"")+"\"";}
+ static String cell(Object v){String s=v==null?"":v.toString();if(v instanceof String&&s.matches("(?s)^[\\p{Z}\\p{Cc}\\p{Cf}]*[=+@\\-].*"))s="'"+s;return "\""+s.replace("\"","\"\"")+"\"";}
  @GetMapping("/portfolios/{id}/report") public ResponseEntity<String> report(@PathVariable long id,HttpServletRequest r){var p=access(id,r,false);if(p.get("owner_id")!=null)requireRecent(r);var v=analytics.calculate(p,LocalDate.MIN,LocalDate.MAX);
   var out=new StringBuilder("Portfolio,Base currency,Source,As of,Total,Unrealized P&L\r\n");out.append(String.join(",",cell(p.get("name")),cell(p.get("currency")),cell(v.source()),cell(v.asOf()),cell(v.total()),cell(v.pnl()))).append("\r\nSymbol,Quantity,Price,Value in base currency,Source,As of\r\n");
   for(var h:v.holdings())out.append(String.join(",",cell(h.symbol()),cell(h.quantity()),cell(h.price()),cell(h.value()),cell(h.source()),cell(h.asOf()))).append("\r\n");

@@ -1,10 +1,10 @@
 package io.portfolioiq.api;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
@@ -112,7 +112,7 @@ class PortfolioWorkflowTest {
         assertEquals(2, devices.size());
         for (var device : devices) {
             if (!device.get("current").asBoolean()) {
-                write(first, "/api/session/devices/" + device.get("id").asText() + "/revoke", Map.of());
+                write(first, "/api/session/devices/" + device.get("id").asString() + "/revoke", Map.of());
                 assertTrue(other.isInvalid());
             }
         }
@@ -120,7 +120,7 @@ class PortfolioWorkflowTest {
         other = (MockHttpSession)mvc.perform(post("/api/session/login").header("X-PortfolioIQ","1")
                 .contentType("application/json").content(mapper.writeValueAsBytes(Map.of("username","legacy","password",password))))
                 .andExpect(status().isOk()).andReturn().getRequest().getSession(false);
-        var secret = write(first,"/api/session/mfa/setup",Map.of("password",password)).get("secret").asText();
+        var secret = write(first,"/api/session/mfa/setup",Map.of("password",password)).get("secret").asString();
         String code = Authenticator.code(secret,java.time.Instant.now().getEpochSecond()/30);
         var confirm = mvc.perform(post("/api/session/mfa/confirm").session(first).header("X-PortfolioIQ","1")
                 .contentType("application/json").content(mapper.writeValueAsBytes(Map.of("code",code))))
@@ -136,7 +136,7 @@ class PortfolioWorkflowTest {
         mvc.perform(post("/api/session/login").header("X-PortfolioIQ","1")
                 .contentType("application/json").content(mapper.writeValueAsBytes(Map.of("username","legacy","password",password,"code",code))))
                 .andExpect(status().isUnauthorized());
-        var recovery = Map.of("username","legacy","password",password,"code",codes.get(0).asText());
+        var recovery = Map.of("username","legacy","password",password,"code",codes.get(0).asString());
         var recovered = mvc.perform(post("/api/session/login").header("X-PortfolioIQ","1")
                 .contentType("application/json").content(mapper.writeValueAsBytes(recovery))).andExpect(status().isOk()).andReturn();
         var session = (MockHttpSession)recovered.getRequest().getSession(false);
@@ -148,8 +148,60 @@ class PortfolioWorkflowTest {
         mvc.perform(get("/api/portfolios/"+portfolio.get("id")+"/report").session(session)).andExpect(status().isForbidden());
         session.setAttribute("lastActivity",System.currentTimeMillis()-901000L);
         assertFalse(read(session,"/api/session").get("signedIn").asBoolean());
-        assertEquals("UP",mapper.readTree(mvc.perform(get("/api/health")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("status").asText());
+        assertEquals("UP",mapper.readTree(mvc.perform(get("/api/health")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("status").asString());
     }
 
-}
 
+    @Test void spreadsheetCellsGuardTextButKeepNumericLosses() {
+        assertEquals("\"' =1\n2\"", PortfolioApi.cell(" =1\n2"));
+        assertEquals("\"'\uFEFF+1\"", PortfolioApi.cell("\uFEFF+1"));
+        assertEquals("\"-12\"", PortfolioApi.cell(-12));
+        assertEquals("\"a\"\"b\"", PortfolioApi.cell("a\"b"));
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void valuationCoverageAndPeriodBoundaries() throws Exception {
+        var registration = mvc.perform(post("/api/session/register").header("X-PortfolioIQ","1")
+                .contentType("application/json").content(mapper.writeValueAsBytes(
+                    Map.of("username","pricing_test","password","local-test-password"))))
+                .andExpect(status().isOk()).andReturn();
+        var session = (MockHttpSession) registration.getRequest().getSession(false);
+        String root = "/api/portfolios/" + write(session,"/api/portfolios",
+                Map.of("name","Currency check","currency","INR","benchmark","IQ100")).get("id");
+        assertTrue(read(session,root+"/valuation").get("total").isNull());
+        for (String column : java.util.List.of("quantity", "unknown")) {
+            mvc.perform(post(root+"/imports").session(session).header("X-PortfolioIQ","1")
+                    .contentType("application/json").content(mapper.writeValueAsBytes(Map.of(
+                        "csv","symbol,quantity\nARC,1","mapping",Map.of("average_cost",column),"commit",true))))
+                    .andExpect(status().isBadRequest());
+        }
+        assertTrue(read(session,root+"/valuation").get("holdings").isEmpty());
+        var dates = db.queryForList("select day from price where symbol='ARC' order by day desc",java.sql.Date.class);
+        String acquired = dates.get(3).toString();
+        write(session,root+"/holdings",Map.of("symbol","ARC","quantity","2","average_cost","10","trade_date",acquired));
+        var view = read(session,root+"/valuation");
+        assertEquals(acquired,view.at("/series/0/day").asString());
+        var expected = db.queryForObject("select a.close*b.close*2 from price a join price b on a.day=b.day where a.symbol='ARC' and b.symbol='USDINR' and a.day=?",java.math.BigDecimal.class,dates.getFirst());
+        var cost = db.queryForObject("select close*20 from price where symbol='USDINR' and day=?",java.math.BigDecimal.class,dates.get(3));
+        assertEquals(expected.doubleValue(),view.get("total").asDouble(),1e-7);
+        assertEquals(expected.subtract(cost).doubleValue(),view.get("pnl").asDouble(),1e-7);
+        var period = read(session,root+"/performance?from="+dates.get(1));
+        assertEquals(2,period.get("series").size());
+        assertEquals(100,period.at("/series/0/benchmark").asDouble(),1e-8);
+        assertEquals(period.at("/metrics/periodReturn").asDouble()-period.at("/metrics/benchmarkReturn").asDouble(),
+                period.at("/metrics/excess").asDouble(),1e-12);
+        db.update("delete from price where symbol='USDINR' and day=?",dates.getFirst());
+        view=read(session,root+"/valuation");
+        assertTrue(view.get("total").isNull());
+        assertEquals(3,view.get("series").size());
+        assertEquals("Incomplete",view.get("freshness").asString());
+
+        String external="/api/portfolios/"+write(session,"/api/portfolios",
+                Map.of("name","Missing data","currency","USD","benchmark","SPY")).get("id");
+        write(session,external+"/holdings",Map.of("symbol","IBM","quantity","1"));
+        assertTrue(read(session,external+"/valuation").get("total").isNull());
+        db.update("insert into price(symbol,day,close) values('IBM',?,10)",java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(5));
+        assertEquals("Stale",read(session,external+"/valuation").get("freshness").asString());
+    }
+}

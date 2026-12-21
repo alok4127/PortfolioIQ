@@ -1,9 +1,9 @@
 package io.portfolioiq.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
@@ -41,7 +41,7 @@ class StrictAuthTest {
         var setup = mvc.perform(post("/api/session/mfa/setup").session(session).header("X-PortfolioIQ","1")
                 .contentType("application/json").content(mapper.writeValueAsBytes(Map.of("password",password))))
                 .andExpect(status().isOk()).andReturn();
-        String secret = mapper.readTree(setup.getResponse().getContentAsByteArray()).get("secret").asText();
+        String secret = mapper.readTree(setup.getResponse().getContentAsByteArray()).get("secret").asString();
         String code = Authenticator.code(secret,Instant.now().getEpochSecond()/30);
         var verified = mvc.perform(post("/api/session/mfa/confirm").session(session).header("X-PortfolioIQ","1")
                 .contentType("application/json").content(mapper.writeValueAsBytes(Map.of("code",code))))

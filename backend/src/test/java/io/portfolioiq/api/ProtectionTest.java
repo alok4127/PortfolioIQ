@@ -1,6 +1,6 @@
 package io.portfolioiq.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.portfolioiq.infrastructure.PrivateRecords;
 import java.net.http.HttpRequest;
 import java.util.*;
@@ -16,7 +16,7 @@ class ProtectionTest {
             "jdbc:h2:mem:"+UUID.randomUUID()+";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;NON_KEYWORDS=DAY;DB_CLOSE_DELAY=-1","sa","");
     private final JdbcTemplate db = new JdbcTemplate(source);
     private final TransactionTemplate tx = new TransactionTemplate(new DataSourceTransactionManager(source));
-    private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper json = tools.jackson.databind.json.JsonMapper.builder().findAndAddModules().build();
     private final String key = Base64.getEncoder().encodeToString(Authenticator.randomBytes(32));
 
     private void seed() {

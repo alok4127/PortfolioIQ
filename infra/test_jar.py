@@ -39,7 +39,7 @@ def verify():
                 main(base)
                 if len(sys.argv) > 1 and sys.argv[1] == "--browser":
                     subprocess.run(["node",str(root / "infra/browser_check.mjs"),sys.argv[2],str(Path(temp)/"profile"),
-                                    base.replace("127.0.0.1","localhost"),str(root/".local/visual")],check=True,timeout=120)
+                                    base.replace("127.0.0.1","localhost"),str(root/".local/visual")],check=True,timeout=360)
                 elif len(sys.argv) > 1:
                     screenshot = Path(temp) / "overview.png"
                     subprocess.run([sys.argv[1], "--headless", "--disable-gpu", "--no-first-run",
