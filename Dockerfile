@@ -1,7 +1,7 @@
-FROM node:22-alpine AS ui
+FROM node:24-alpine AS ui
 WORKDIR /build/frontend
 COPY frontend/package*.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 COPY frontend/ ./
 RUN npm run build
 FROM maven:3.9-eclipse-temurin-21 AS build
