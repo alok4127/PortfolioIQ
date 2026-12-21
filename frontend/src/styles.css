@@ -586,3 +586,9 @@ button:disabled{opacity:.75}
  .tabs button{font-family:inherit;letter-spacing:0;padding-inline:5px}
  .upload input[type=file]{font-size:13px;padding-inline:4px}
 }
+
+/* Keep allocation links fully exposed when keyboard focus scrolls to holdings. */
+@media (max-width: 365px) {
+  header { position: relative; top: auto }
+  :root { scroll-padding-top: 12px }
+}
