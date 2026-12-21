@@ -22,18 +22,18 @@ public class PortfolioApi {
  final PrivateRecords records;
  private final ApplicationEventPublisher events;
 
- record PortfolioRead(long id, String detail) {}
+ record PortfolioRead(long id, String event, String detail) {}
 
  private void auditRead(HttpServletRequest request, long id, String detail) {
   String site = request.getHeader("Sec-Fetch-Site");
   if ("cross-site".equals(site) || "same-site".equals(site)) throw denied();
-  events.publishEvent(new PortfolioRead(id, detail));
+  events.publishEvent(new PortfolioRead(id, "Portfolio access requested", detail));
  }
 
  // Synchronous so an audit failure still prevents disclosure of private records.
  @EventListener
  public void recordRead(PortfolioRead read) {
-  log(read.id(), "Portfolio access requested", read.detail());
+  log(read.id(), read.event(), read.detail());
  }
 
  final JdbcTemplate db;final Analytics analytics;final PortfolioRepository portfolios;final ObjectMapper json;
@@ -111,7 +111,7 @@ public class PortfolioApi {
   var row=rows.getFirst();
   if(p.get("owner_id")==null)return json.readTree((String)row.get("payload"));
   var decoded=records.open("snapshot:"+id+":"+row.get("fingerprint"),row.get("private_payload"),String.class);
-  log(id,"Snapshot exported","Snapshot #"+sid);
+  events.publishEvent(new PortfolioRead(id,"Snapshot exported","Snapshot #"+sid));
   return json.readTree(decoded);}
  @PostMapping("/portfolios/{id}/snapshots") @Transactional public Object save(@PathVariable long id,HttpServletRequest r)throws Exception{var p=access(id,r,true);return storeSnapshot(id,p);}
  public Object storeSnapshot(long id,Map<String,Object> p)throws Exception{var v=analytics.calculate(p,LocalDate.MIN,LocalDate.MAX);if(v.total()==null)throw bad("A complete valuation is required");var payload=json.writeValueAsString(Map.of("portfolio",p,"valuation",v,"version","1.0"));var fp=hash(payload);if(db.queryForObject("select count(*) from snapshot where portfolio_id=? and fingerprint=?",Integer.class,id,fp)==0){db.update("insert into snapshot(portfolio_id,as_of,version,payload,fingerprint,private_payload) values(?,?,?,?,?,?)",id,v.asOf(),"1.0","{}",fp,records.seal("snapshot:"+id+":"+fp,payload));log(id,"Snapshot saved","Valuation as of "+v.asOf());}return Map.of("saved",true);}
@@ -119,7 +119,7 @@ public class PortfolioApi {
  @GetMapping("/portfolios/{id}/report") public ResponseEntity<String> report(@PathVariable long id,HttpServletRequest r){var p=access(id,r,false);if(p.get("owner_id")!=null)requireRecent(r);var v=analytics.calculate(p,LocalDate.MIN,LocalDate.MAX);
   var out=new StringBuilder("Portfolio,Base currency,Source,As of,Total,Unrealized P&L\r\n");out.append(String.join(",",cell(p.get("name")),cell(p.get("currency")),cell(v.source()),cell(v.asOf()),cell(v.total()),cell(v.pnl()))).append("\r\nSymbol,Quantity,Price,Value in base currency,Source,As of\r\n");
   for(var h:v.holdings())out.append(String.join(",",cell(h.symbol()),cell(h.quantity()),cell(h.price()),cell(h.value()),cell(h.source()),cell(h.asOf()))).append("\r\n");
-  out.append("Method,Fixed current basket price return on common observation dates. Excludes dividends fees and external flows.\r\n");if(p.get("owner_id")!=null)log(id,"Report exported","CSV");return ResponseEntity.ok().header("Content-Disposition","attachment; filename=portfolioiq-report.csv").contentType(MediaType.parseMediaType("text/csv;charset=UTF-8")).body(out.toString());
+  out.append("Method,Fixed current basket price return on common observation dates. Excludes dividends fees and external flows.\r\n");if(p.get("owner_id")!=null)events.publishEvent(new PortfolioRead(id,"Report exported","CSV"));return ResponseEntity.ok().header("Content-Disposition","attachment; filename=portfolioiq-report.csv").contentType(MediaType.parseMediaType("text/csv;charset=UTF-8")).body(out.toString());
  }
  @ExceptionHandler(IllegalArgumentException.class) @ResponseStatus(HttpStatus.BAD_REQUEST) public Object invalid(IllegalArgumentException e){return Map.of("message",e.getMessage());}
  @ExceptionHandler(org.springframework.dao.DuplicateKeyException.class) @ResponseStatus(HttpStatus.CONFLICT) public Object conflict(){return Map.of("message","This holding already exists");}
