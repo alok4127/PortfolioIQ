@@ -74,11 +74,12 @@ jobs:
           gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key "Recovery test <test@example.invalid>" rsa2048 encr 1d
           echo "BACKUP_TEST_RECIPIENT=$(gpg --with-colons --list-keys | awk -F: '/^fpr:/{print $10;exit}')" >> "$GITHUB_ENV"
       - name: Start PostgreSQL deployment
+        id: postgres
         run: docker compose up --build --wait --wait-timeout 180
       - run: python infra/smoke.py http://localhost:8090
       - name: Restart PostgreSQL and verify writes
         run: |
           python infra/test_postgres_recovery.py http://localhost:8090 --disposable
       - name: Stop services
-        if: always()
+        if: always() && steps.postgres.outcome != 'skipped'
         run: docker compose down --volumes

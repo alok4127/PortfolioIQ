@@ -158,6 +158,7 @@ try {
       deviceScaleFactor: 1,
       mobile: false,
     })
+    await run('window.scrollTo({top:0,behavior:"instant"})')
     await delay(400)
     const actual = await run(`(()=>{
       const el=s=>document.querySelector(s), box=s=>el(s).getBoundingClientRect()
@@ -187,10 +188,19 @@ try {
     )
     const shot = await send('Page.captureScreenshot', { format: 'png' })
     await writeFile(join(artifacts, 'overview-' + width + '.png'), Buffer.from(shot.data, 'base64'))
+    // Below the stacked ledger, the chart can extend past the initial mobile viewport.
+    // Keep the overview as captured and sample the complete chart after scrolling to it.
+    const needsScroll = await run(`(() => {
+      const chart = document.querySelector('.chart')
+      if (chart.getBoundingClientRect().bottom <= innerHeight) return false
+      chart.scrollIntoView({block:'center', behavior:'instant'})
+      return true
+    })()`)
+    const chartShot = needsScroll ? await send('Page.captureScreenshot', { format: 'png' }) : shot
     // Sample the rendered PNG, so a blank SVG or a fully transparent animation fails.
     const pixels = await run(`(async()=>{
       const img=new Image()
-      img.src='data:image/png;base64,'+${JSON.stringify(shot.data)}
+      img.src='data:image/png;base64,'+${JSON.stringify(chartShot.data)}
       await img.decode()
       const canvas=document.createElement('canvas')
       canvas.width=img.width;canvas.height=img.height
@@ -207,6 +217,7 @@ try {
       return [portfolio,benchmark]
     })()`)
     assert(pixels[0] > 20 && pixels[1] > 8, 'Missing chart colours at ' + width + ': ' + pixels)
+    if (needsScroll) await run('window.scrollTo({top:0,behavior:"instant"})')
     if (width <= 800) {
       await run("document.querySelector('.menu').click()")
       await wait(
