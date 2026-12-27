@@ -7,6 +7,22 @@ function tone(n: number | null) {
   return n == null || n === 0 ? '' : n > 0 ? 'positive' : 'negative'
 }
 
+function ReturnTrace({ series }: { series: View['series'] }) {
+  if (series.length < 2 || series.some(point => !Number.isFinite(point.portfolio))) return null
+  let low = 0, high = 0
+  for (const { portfolio } of series) {
+    low = Math.min(low, portfolio)
+    high = Math.max(high, portfolio)
+  }
+  const y = (value: number) => high === low ? 19 : 35 - 32 * (value - low) / (high - low)
+  const points = series.map((point, i) => (i * 200 / (series.length - 1)).toFixed(2) + ',' + y(point.portfolio).toFixed(2))
+  return <svg aria-hidden="true" viewBox="0 0 200 38" preserveAspectRatio="none">
+    <path d={'M0 ' + y(0) + ' H200'} stroke="currentColor" strokeDasharray="3 4" opacity=".45" />
+    <polyline points={points.join(' ')} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+    <circle cx="200" cy={y(series[series.length - 1].portfolio)} r="3" fill="currentColor" />
+  </svg>
+}
+
 export function Ledger({
   p,
   v,
@@ -33,7 +49,10 @@ export function Ledger({
         const target=e.currentTarget.closest('.statement')?.querySelector<HTMLElement>('.performance')
         target?.focus({preventScroll:true})
         target?.scrollIntoView({block:'start',behavior:document.documentElement.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
-      }}>Explore returns ↓</button>
+      }}>
+        <ReturnTrace series={v.series} />
+        <span>Explore returns ↓</span>
+      </button>
       </div>
       <dl className="balance">
         <div>

@@ -57,8 +57,10 @@ export function Performance({
   const marked = series.find((d) => d.day === pin)
   const runs = series.length > 1 && paired
   const [frame,seek] = useState<number>()
+  const [rowFocus,focusRow] = useState(0)
   const [playing,play] = useState(false)
   const last=series.length-1
+  const gapScale=series.reduce((max,d)=>Math.max(max,Math.abs(d.excess)),0) || 1
   const cursor=frame===undefined ? undefined : series[Math.min(frame,last)]
   useEffect(()=>{play(false);seek(undefined)},[range,mode,pin,last,bench,v.series[0]?.day,v.series.at(-1)?.day])
   useEffect(()=>{
@@ -127,6 +129,11 @@ export function Performance({
           </div>
         </div>
       </div>
+      {expanded && series.length>0 && <div className="return-spotlight">
+        <span>{cursor?.day ?? dates}</span>
+        <b>{pct((cursor??series[last]).value,true)}</b>
+        <span>{label}{benchmarkVisible?' · '+points((cursor??series[last]).excess)+' vs '+bench:''}</span>
+      </div>}
       <div className="legend" aria-live="polite">
         <span>
           <i />
@@ -316,14 +323,35 @@ export function Performance({
                 </tr>
               </thead>
               <tbody>
-                {series.map((d) => (
-                  <tr key={d.day}>
-                    <th scope="row">{d.day}</th>
+                {series.map((d,index) => (
+                  <tr key={d.day} data-exploring={cursor?.day===d.day}>
+                    <th scope="row">
+                      <span className="static-date">{d.day}</span>
+                      {series.length>1 && <button className="inspect-date" type="button"
+                        tabIndex={Math.min(rowFocus,last)===index ? 0 : -1}
+                        onFocus={()=>focusRow(index)}
+                        aria-description="Use up and down to move between dates. Enter shows the date in the chart."
+                        onKeyDown={e=>{
+                          const target=({ArrowUp:index-1,ArrowDown:index+1,Home:0,End:last} as Record<string,number>)[e.key]
+                          if(typeof target!=='number')return
+                          e.preventDefault()
+                          e.currentTarget.closest('tbody')?.querySelectorAll<HTMLButtonElement>('.inspect-date')[Math.min(last,Math.max(0,target))]?.focus()
+                        }} aria-label={'Explore returns for '+d.day}
+                        onClick={e=>{
+                          play(false)
+                          seek(index)
+                          const slider=e.currentTarget.closest('.performance')?.querySelector<HTMLInputElement>('.dateLens input')
+                          slider?.focus({preventScroll:true})
+                          slider?.scrollIntoView({block:'center',behavior:'instant'})
+                        }}>{d.day}</button>}
+                    </th>
                     <td>{pct(d.value, true)}</td>
                     {comparison && (
                       <>
                         <td>{pct(d.benchmark, true)}</td>
-                        <td>{points(d.excess)}</td>
+                        <td><span className="gap-track" aria-hidden="true"><i style={{
+                          left: (50+Math.min(0,d.excess/gapScale)*50)+'%', width: Math.abs(d.excess/gapScale)*50+'%'
+                        }}/></span>{points(d.excess)}</td>
                         {paired && <td>{pct(d.drawdown)}</td>}
                       </>
                     )}
