@@ -77,7 +77,7 @@ export function Transactions({ p }: { p: Portfolio }) {
       ) : trades.data?.length ? (
         trades.data.map((t) => (
           <p key={t.id}>
-            {t.trade_date} · {t.side} {t.quantity} {t.symbol} @ {t.unit_price} · Fee {t.fee}
+            {t.trade_date}, {t.side} {t.quantity} {t.symbol} @ {t.unit_price}, Fee {t.fee}
           </p>
         ))
       ) : (

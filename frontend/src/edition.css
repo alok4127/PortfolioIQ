@@ -164,7 +164,7 @@ aside .navList a:focus-visible{outline-color:var(--rail-accent);outline-offset:-
 }
 .ledger strong {
   display: block;
-  letter-spacing: -0.045em;
+  letter-spacing: -.024em;
   line-height: 1.1;
   margin-top: 8px;
   font-weight: 500;
@@ -935,6 +935,12 @@ html[data-motion='off'] *::before {
 }
 .workspace header :focus-visible {outline-color:var(--masthead-ink)}
 .workspace aside .navList a.active:focus-visible {outline-color:var(--current-ink);outline-offset:-4px}
+/* Both themes use the same inset, including the compact valuation layout. */
+html .statement .ledger {
+ padding:clamp(16px,1.6vw,24px);
+ border-right:0;
+ border-bottom:0;
+}
 html:not([data-theme=dark]) .statement .ledger {
  --text:#fffdf6;
  --sub:#ebe4db;
@@ -948,9 +954,7 @@ html:not([data-theme=dark]) .statement .ledger {
  --heading-rule:#eb7a7c;
  color:var(--text);
  background:var(--rail);
- padding:clamp(16px,1.6vw,24px);
- border-right:0;
- border-bottom:0;
+
  box-shadow:inset 0 4px 0 var(--masthead);
 }
 html:not([data-theme=dark]) .statement .ledger .turns button{color:var(--text)}
@@ -965,10 +969,10 @@ html[data-theme=dark] .statement .legend strong {color:white}
 html[data-theme=dark] .ledger .rubric {color:#fff}
 html[data-theme=dark] .workspace header .themeSwitch{background:#f6f9fc;color:#152837}
 @media(max-width:1110px){
- html:not([data-theme=dark]) .statement .ledger {padding:17px 20px}
+ html .statement .ledger {padding:17px 20px}
 }
 @media(max-width:650px){
- html:not([data-theme=dark]) .statement .ledger {padding:15px 12px 8px}
+ html .statement .ledger {padding:15px 12px 8px}
  .overview .ledger h2.rubric {font-size:10px;letter-spacing:0}
  .overview .ledger .leadValue, .overview .ledger .periodFigure {align-self:start}
 
@@ -1041,4 +1045,43 @@ html:not([data-theme=dark]) .statement .ledger :focus-visible {outline-color:var
 }
 @media(prefers-reduced-motion:no-preference){
  html:not([data-motion=off]) .return-spotlight{animation:valuation .45s var(--ease)}
+}
+.ledger .date-reading {line-height:1.55;font-size:.875rem;font-variant-numeric:tabular-nums;padding:.5rem 0}
+.ledger .date-reading>span {display:block;font-weight:650;margin-bottom:.2rem}
+.ledger .date-reading button,.ledger>a {text-decoration:underline;text-underline-offset:4px}
+.ledger .date-reading button {padding:.5rem 0;min-height:36px}
+.ledger h2.rubric:before {content:none}
+.ledger strong {letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+@media(min-width:901px){
+  .ledger .rubric,.ledger h2.rubric,.overview .ledger h2.rubric,.ledger .turns time,.ledger .turns button>b {
+    font-family:inherit;font-size:.875rem;line-height:1.4;letter-spacing:normal;text-transform:none
+  }
+  .ledger .turns time,.ledger .turns button>b{font-variant-numeric:tabular-nums}
+}
+
+/* Oxford in daylight and French blue at night. */
+@media screen {
+  :root {
+    --statement-top:#1f466d;
+    --statement-base:#060f18;
+    --nav-top:#102640;
+    --overview-wash:linear-gradient(122deg,#f5f1e7,#e6ddc7);
+    --export-fill:#e8ddb6;
+    --export-line:#716647;
+  }
+  html[data-theme=dark] {
+    --statement-top:#28455e;
+    --statement-base:#08131f;
+    --nav-top:#1b3349;
+    --overview-wash:linear-gradient(122deg,#101b25,#1c3142);
+    --export-fill:#e3d9b7;
+    --export-line:#e3d9b7;
+  }
+  #workspace-navigation {background-image:linear-gradient(167deg,var(--nav-top),var(--statement-base) 74%)}
+  #workspace-content header {background-image:linear-gradient(105deg,var(--statement-base),var(--statement-top))}
+  #workspace-content article.overview {background-image:var(--overview-wash)}
+  #workspace-content .statement section.ledger {background-image:linear-gradient(145deg,var(--statement-top),var(--statement-base) 90%)}
+  #workspace-content .pageHead .primary:not(:hover):not(:disabled) {
+    background:var(--export-fill);color:#102640;border-color:var(--export-line)
+  }
 }

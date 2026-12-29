@@ -1,6 +1,5 @@
 import { lazy, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowUpRight } from 'lucide-react'
 import { Ledger, Capital, Turns, type Group } from '../components/Statement'
 import { Table, Movers, Method } from '../components/Analytics'
 import { MarketWatch } from '../components/MarketWatch'
@@ -64,10 +63,10 @@ export function Research({
             <div className="panelHead">
               <div>
                 <h2>Portfolio holdings</h2>
-                <p>Current positions by market value · {p.currency}</p>
+                <p>Market value in {p.currency}</p>
               </div>
               <Link to="/holdings">
-                View holdings <ArrowUpRight size={14} />
+                View holdings
               </Link>
             </div>
             <Table rows={holdings} currency={p.currency} />
@@ -103,7 +102,7 @@ export function Research({
                   </div>
                 </dl>
                 <small>
-                  {stats.observations} aligned returns · {p.benchmark}
+                  {stats.observations} returns aligned with {p.benchmark}
                 </small>
                 {dates.length > 0 && (
                   <div className="turns">
@@ -116,7 +115,6 @@ export function Research({
                       >
                         <span>{label}</span>
                         <time dateTime={day}>{day}</time>
-                        <ArrowUpRight size={14} aria-hidden />
                       </button>
                     ))}
                   </div>
@@ -139,7 +137,7 @@ export function Research({
                   </div>
                 </dl>
                 <div className="periodFigure">
-                  <div className="rubric">Portfolio value · {p.currency}</div>
+                  <div className="rubric">Portfolio value ({p.currency})</div>
                   <strong className="accountValue">{money(daily.total, p.currency)}</strong>
                 </div>
                 <dl className="balance">
@@ -241,7 +239,7 @@ export function Breakdown({ p, v }: { p: Portfolio; v: View }) {
           <div>
             <h2 aria-live="polite">{selected || 'All positions'}</h2>
             <p>
-              {rows.length} of {v.holdings.length} positions · weights across the whole portfolio
+              {rows.length} of {v.holdings.length} positions, weighted across the whole portfolio
             </p>
           </div>
           {selected && <button onClick={() => setDrill('')}>Clear</button>}

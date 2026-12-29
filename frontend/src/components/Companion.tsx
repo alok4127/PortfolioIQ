@@ -42,7 +42,7 @@ export function Companion({
         <button aria-pressed={!relative} onClick={() => setMode('drawdown')}>
           Drawdown
         </button>
-        <small>{relative ? 'Portfolio minus benchmark · pp' : 'From the preceding peak · %'}</small>
+        <small>{relative ? 'Portfolio minus benchmark (pp)' : 'Decline from the preceding peak (%)'}</small>
       </div>
       <div className="stripPlot" key={mode}>
         <ResponsiveContainer width="100%" height="100%">

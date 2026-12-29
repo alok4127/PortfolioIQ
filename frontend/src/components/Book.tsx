@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, ChevronRight, Landmark } from 'lucide-react'
+import { ChevronRight, Landmark } from 'lucide-react'
 import { money, pct, type Portfolio, type View, type Position } from '../types/model'
 import { Table, Method } from './Analytics'
 
@@ -9,7 +9,7 @@ export function Valuation({ p, v, children }: { p: Portfolio; v: View; children?
   return (
     <div className="bookValue">
       <div className="leadValue">
-        <div className="rubric">Portfolio value · {p.currency}</div>
+        <div className="rubric">Portfolio value ({p.currency})</div>
         <strong className={value.length > 12 ? 'largeAmount' : ''}>{value}</strong>
       </div>
       <dl className="balance">
@@ -48,7 +48,7 @@ export function Directory({
         <h3>{p.name}</h3>
         <Valuation p={p} v={v}>
           <Link to={'/portfolios/' + p.id}>
-            Open portfolio <ArrowUpRight size={15} />
+            Open portfolio
           </Link>
         </Valuation>
       </section>
@@ -65,7 +65,7 @@ export function Directory({
             <span>
               <b>{x.name}</b>
               <small>
-                {x.owner_id ? 'Private' : 'Read-only demo'} · {x.currency} · {x.benchmark}
+                {x.owner_id ? 'Private' : 'Read-only demo'}, {x.currency}, {x.benchmark}
               </small>
             </span>
             <span>
@@ -98,7 +98,7 @@ export function Holdings({ p, v, edit }: { p: Portfolio; v: View; edit?: (h: Pos
           <div>
             <h2>Positions</h2>
             <p role="status">
-              {rows.length} of {v.holdings.length} positions · {p.currency}
+              {rows.length} of {v.holdings.length} positions in {p.currency}
             </p>
           </div>
           <div className="bookTools">

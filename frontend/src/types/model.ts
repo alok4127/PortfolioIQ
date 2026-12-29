@@ -119,3 +119,11 @@ export function drawdownDates(series: Point[]) {
   if (recovery) dates.push({ label: 'Recovery', day: recovery.day })
   return dates
 }
+// The series starts at 100. Formatting helpers expect fractional returns.
+export function periodReturns(point: Pick<Point, 'portfolio' | 'benchmark'>) {
+  return {
+    portfolio: point.portfolio / 100 - 1,
+    benchmark: point.benchmark / 100 - 1,
+    excess: (point.portfolio - point.benchmark) / 100,
+  }
+}

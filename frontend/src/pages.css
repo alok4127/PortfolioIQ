@@ -69,19 +69,10 @@
   gap: 9px;
   text-wrap: balance;
 }
-.folio .rubric:before,
-.bookStrip .rubric:before,
-.scenario .rubric:before {
-  content: '';
-  width: 19px;
-  height: 3px;
-  flex: none;
-  background: var(--heading-rule);
-}
 .bookValue .leadValue strong {
   display: block;
   line-height: 1.12;
-  letter-spacing: -0.045em;
+  letter-spacing: -.024em;
   margin-top: 7px;
 }
 .marginNote .bookValue {
@@ -270,7 +261,7 @@
 }
 .scenario output {
   font-size: clamp(25px, 2.4vw, 38px);
-  letter-spacing: -0.04em;
+  letter-spacing: -.024em;
   font-weight: 550;
   display: block;
   margin-top: 5px;
@@ -365,23 +356,21 @@
   display: flex;
   gap: 18px;
   align-items: center;
-  font: 400 20px var(--serif);
+  font: inherit;
   padding: 14px 0;
   border-bottom: 1px solid var(--line);
   color: var(--sub);
   transition: color 0.25s;
 }
-.stages span {
-  font: 13px var(--mono);
+.stages .stage-now {
+  order: 1;
+  margin-left: auto;
+  font-size: .86em;
 }
 .stages li[aria-current] {
   color: var(--blue);
   font-weight: 600;
   border-color: currentColor;
-}
-.stages li[aria-current]:after {
-  content: '→';
-  margin-left: auto;
 }
 .stages .passed:after {
   content: '✓';
@@ -564,34 +553,6 @@ dialog .tabs button:not(.selected):hover {
     }
     & :is(.chapter, .overview) .quoteSparkline .trace {
       animation: traceIn 1.1s var(--ease) both;
-    }
-    &
-      .chapter
-      :is(
-        .directory .portfolioRow,
-        .stages li,
-        .bookStrip .balance div,
-        .quoteTile,
-        .positionBook tbody tr,
-        .coverage tbody tr
-      ):nth-child(-n + 8) {
-      animation: settle 0.5s calc(0.07s * var(--row, 1)) var(--ease) backwards;
-    }
-    & .chapter :is(.portfolioRow, .stages li, .bookStrip .balance div, .quoteTile, tbody tr):nth-child(2) {
-      --row: 2;
-    }
-    & .chapter :is(.portfolioRow, .stages li, .bookStrip .balance div, tbody tr):nth-child(3) {
-      --row: 3;
-    }
-    & .chapter :is(.portfolioRow, .stages li, tbody tr):nth-child(4) {
-      --row: 4;
-    }
-    & .chapter :is(.portfolioRow, tbody tr):nth-child(n + 5) {
-      --row: 5;
-    }
-    & .chapter .stages li[aria-current]:after {
-      display: inline-block;
-      animation: slideLabel 0.42s var(--ease);
     }
     & details[open] > :not(summary) {
       animation: settle 0.38s var(--ease);
@@ -904,3 +865,14 @@ dialog .tabs button:not(.selected):hover {
  color:var(--table-ink);
  border-color:var(--table-head);
 }
+/* Use the same financial terms in the margin, table and comparison view. */
+.folio .rubric,.bookStrip .rubric,.scenario .rubric,
+.folio .marginNote h2.rubric,.folio .marginNote .bookValue .rubric {
+ font-family:inherit;font-size:.9rem;font-weight:600;letter-spacing:normal;text-transform:none
+}
+.folio .stages li {font-family:inherit;font-size:1rem;line-height:1.45;letter-spacing:normal;gap:.65rem}
+.folio .stages li[aria-current] {border-bottom-width:2px}
+.folio .marginNote > h2:not(.rubric) {font-size:clamp(1.35rem,2vw,1.8rem);margin-bottom:1rem}
+.folio .marginNote p {line-height:1.6}
+.folio .portfolioRow {min-height:54px}
+.folio .portfolioRow:hover strong {text-decoration:underline;text-underline-offset:3px}

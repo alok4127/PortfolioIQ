@@ -16,7 +16,7 @@ export function History({path,scope}:{path:string,scope:string}) {
     {history.isError && <button onClick={()=>history.isFetchNextPageError?history.fetchNextPage():history.refetch()}>Retry activity</button>}
     {history.isSuccess&&!entries.length&&<p>No recorded activity.</p>}
     <ul className="securityEvents">{entries.map(entry=>
-      <li key={entry.id}><span>{entry.event}{entry.detail?' · '+entry.detail:''}</span><small>{new Date(entry.created_at).toLocaleString()}</small></li>)}</ul>
+      <li key={entry.id}><span>{entry.event}{entry.detail?', '+entry.detail:''}</span><small>{new Date(entry.created_at).toLocaleString()}</small></li>)}</ul>
     {history.hasNextPage&&<button disabled={history.isFetchingNextPage} onClick={()=>history.fetchNextPage()}>Show older activity</button>}
   </>
 }

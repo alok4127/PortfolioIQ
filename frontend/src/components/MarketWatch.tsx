@@ -132,7 +132,7 @@ export function MarketWatch({ holdings }: { holdings: Position[] }) {
     const live = fresh && streaming && connection === 'Connected' && navigator.onLine
     const cached = trade?.cached || stocks.isError || !navigator.onLine
     let label = fresh ? 'Recent IEX trade' : 'Stale IEX trade'
-    if (cached) label = fresh ? 'Cached IEX trade' : 'Cached IEX trade · stale'
+    if (cached) label = fresh ? 'Cached IEX trade' : 'Cached IEX trade, stale'
     if (streaming) label = live ? 'Live' : fresh ? 'Last received trade' : 'Stale trade'
     const quantity = holdings.reduce(
       (total, holding) =>
@@ -147,7 +147,7 @@ export function MarketWatch({ holdings }: { holdings: Position[] }) {
           {trade ? (
             <>
               <span className={live ? 'liveDot' : ''} />
-              {label} ·{' '}
+              {label} {' '}
               <time dateTime={trade.time} title={new Date(trade.time).toLocaleString()}>
                 {new Date(trade.time).toLocaleString(undefined, {
                   month: 'short',
@@ -160,7 +160,7 @@ export function MarketWatch({ holdings }: { holdings: Position[] }) {
             </>
           ) : streaming && ['Reconnecting', 'No recent trades'].includes(connection) ? (
             connection === 'Reconnecting' ? (
-              'Feed unavailable · retrying'
+              'Feed unavailable, retrying'
             ) : (
               'No current price'
             )
@@ -169,7 +169,7 @@ export function MarketWatch({ holdings }: { holdings: Position[] }) {
           )}
         </small>
         {streaming && trade && <Sparkline trades={quotes[symbol] ?? []} />}
-        {trade && quantity > 0 && <small>Position at last trade · {money(quantity * trade.price)}</small>}
+        {trade && quantity > 0 && <small>Position at last trade, {money(quantity * trade.price)}</small>}
       </div>
     )
   }
@@ -178,7 +178,7 @@ export function MarketWatch({ holdings }: { holdings: Position[] }) {
       <div className="panelHead">
         <div>
           <h2>Market watch</h2>
-          <p>Coinbase Exchange · USD spot trades. Separate from portfolio valuation.</p>
+          <p>USD spot trades from Coinbase Exchange. Separate from portfolio valuation.</p>
         </div>
         <span className="feedStatus" role="status">
           {navigator.onLine ? connection : 'Offline'}
@@ -196,9 +196,9 @@ export function MarketWatch({ holdings }: { holdings: Position[] }) {
       </div>
       <div className="quoteGrid">{products.map((symbol) => tile(symbol, quotes[symbol]?.at(-1), true))}</div>
       <details onToggle={(event) => setShowStocks(event.currentTarget.open)}>
-        <summary>US equities · Alpaca IEX</summary>
+        <summary>US equities from Alpaca IEX</summary>
         <p>
-          {stocks.isError ? 'Stock feed unavailable' : stocks.data?.status || 'Checking feed'} · checks every
+          {stocks.isError ? 'Stock feed unavailable' : stocks.data?.status || 'Checking feed'}, checks every
           15 seconds
         </p>
         {(stocks.isError || stocks.data?.status === 'Refresh unavailable') && (

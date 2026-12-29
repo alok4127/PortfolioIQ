@@ -179,8 +179,8 @@ export function PortfolioForm({ p, done }: { p?: Portfolio; done: (id: number) =
       <label>
         Benchmark and data source
         <select value={bench} onChange={(e) => setBench(e.target.value)}>
-          <option value="IQ100">IQ Composite · teaching fixture</option>
-          <option value="SPY">SPY · Alpha Vantage</option>
+          <option value="IQ100">IQ Composite (teaching fixture)</option>
+          <option value="SPY">SPY (Alpha Vantage)</option>
         </select>
       </label>
       <label>
@@ -230,7 +230,7 @@ export function HoldingForm({ p, h, done }: { p: Portfolio; h?: Position; done: 
               )
               .map((x) => (
                 <option key={x.symbol} value={x.symbol}>
-                  {x.symbol} · {x.name}
+                  {x.symbol}, {x.name}
                 </option>
               ))}
           </select>

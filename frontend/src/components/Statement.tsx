@@ -1,7 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowUpRight } from 'lucide-react'
-import { money, pct, periodLabel, dailyExtremes, type Portfolio, type View } from '../types/model'
+import { money, pct, points, periodLabel, periodReturns, dailyExtremes, type Portfolio, type View } from '../types/model'
 
 function tone(n: number | null) {
   return n == null || n === 0 ? '' : n > 0 ? 'positive' : 'negative'
@@ -42,7 +41,7 @@ export function Ledger({
   return (
     <section className="ledger" aria-label="Portfolio valuation">
       <div className="leadValue">
-        <h2 className="rubric">Portfolio value · {p.currency}</h2>
+        <h2 className="rubric">Portfolio value ({p.currency})</h2>
         <strong className={valuation.length > 12 ? 'largeAmount' : ''}>{valuation}</strong>
 
       <button type="button" className="toPerformance" onClick={e=>{
@@ -51,7 +50,7 @@ export function Ledger({
         target?.scrollIntoView({block:'start',behavior:document.documentElement.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
       }}>
         <ReturnTrace series={v.series} />
-        <span>Explore returns ↓</span>
+        <span>Explore returns</span>
       </button>
       </div>
       <dl className="balance">
@@ -80,7 +79,7 @@ export function Ledger({
       </dl>
       <Turns v={v} pin={pin} onPin={onPin} />
       <Link to="/analytics/risk">
-        Review risk <ArrowUpRight size={15} />
+        Review risk
       </Link>
     </section>
   )
@@ -88,12 +87,14 @@ export function Ledger({
 
 export function Turns({ v, pin, onPin }: { v: View; pin: string; onPin: (day: string) => void }) {
   const extremes = dailyExtremes(v.series)
+  const selected = extremes.find(point => point.day === pin)
+  const marked = selected && periodReturns(selected)
   return (
     <>
       {' '}
       {extremes.length > 0 && (
         <div className="turns">
-          <div className="rubric">Daily extremes</div>
+          <div className="rubric">Mark a day on the chart</div>
           {extremes.map((point, i) => (
             <button
               key={point.day}
@@ -106,6 +107,13 @@ export function Turns({ v, pin, onPin }: { v: View; pin: string; onPin: (day: st
               <b className={tone(point.daily)}>{pct(point.daily, true)}</b>
             </button>
           ))}
+          {marked && <div className="date-reading" role="status">
+            <span>Since period start</span>
+            <div>Portfolio {pct(marked.portfolio,true)}</div>
+            <div>Benchmark {pct(marked.benchmark,true)}</div>
+            <div>Difference {points(marked.excess)}</div>
+            <button type="button" onClick={()=>onPin('')}>Clear date marker</button>
+          </div>}
         </div>
       )}
     </>
@@ -195,7 +203,7 @@ export function Capital({ v, p, selection }: { v: View; p: Portfolio; selection?
                 }
                 onMouseEnter={() => highlight(name)}
                 onMouseLeave={() => highlight('')}
-                title={name + ' · ' + pct(data.weight)}
+                title={name + ', ' + pct(data.weight)}
               />
             ))}
           </div>
@@ -219,9 +227,7 @@ export function Capital({ v, p, selection }: { v: View; p: Portfolio; selection?
                     <span aria-hidden className="choiceMark">
                       {selected ? '−' : '+'}
                     </span>
-                  ) : (
-                    <ArrowUpRight size={16} aria-hidden />
-                  )}
+                  ) : null}
                 </>
               )
               return selection ? (

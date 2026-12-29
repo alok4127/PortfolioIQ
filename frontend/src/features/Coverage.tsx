@@ -19,7 +19,7 @@ export function Coverage({ market }: { market: UseQueryResult<CoverageData> }) {
           <h2>Data coverage</h2>
           {market.data && (
             <p role="status">
-              {instruments?.length} of {market.data.instruments.length} instruments · Alpha Vantage ·{' '}
+              {instruments?.length} of {market.data.instruments.length} instruments, Alpha Vantage {' '}
               {market.data.configured ? 'Configured' : 'API key required'}
             </p>
           )}
@@ -36,7 +36,7 @@ export function Coverage({ market }: { market: UseQueryResult<CoverageData> }) {
       {market.data && (
         <>
           <p className="formula">
-            Raw end-of-day closes · Teaching prices and USDINR rates are historical. Conversions require the
+            Raw end-of-day closes. Teaching prices and USDINR rates are historical. Conversions require the
             rate on the observation date.
           </p>
           {!instruments?.length ? (

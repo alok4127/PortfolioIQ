@@ -256,6 +256,17 @@ function App() {
     refresh()
     go('/portfolios/' + id)
   }
+  const previousPath = React.useRef(path)
+  useEffect(() => {
+    document.title = page + ' | PortfolioIQ'
+    if (previousPath.current === path) return
+    previousPath.current = path
+    const main = document.getElementById('workspace-content')
+    if (main && !document.querySelector('dialog[open]')) {
+      const target = main.querySelector('h1') ?? main
+      target.focus({ preventScroll: true })
+    }
+  }, [path, page])
   const title = page === 'Overview' ? p?.name || 'Portfolio overview' : page
   return (
     <div className="workspace" data-compact={railCompact}>
@@ -349,7 +360,7 @@ function App() {
             )}
             {visiblePortfolios?.map((x) => (
               <option key={x.id} value={x.id}>
-                {x.name} · {x.currency}
+                {x.name} ({x.currency})
               </option>
             ))}
           </select>
@@ -411,15 +422,15 @@ function App() {
           >
             <div className="pageHead">
               <div>
-                <h1>{title}</h1>
+                <h1 tabIndex={-1}>{title}</h1>
                 {page === 'Overview' && v && (
                   <div className="dateline">
                     <span>
-                      {v.source === 'Teaching fixture' ? 'Historical demo · teaching data' : v.source}
+                      {v.source === 'Teaching fixture' ? 'Historical teaching data' : v.source}
                     </span>
                     <span>{v.asOf ? 'Oldest price ' + v.asOf : 'No prices'}</span>
                     <span>
-                      {v.holdings.length} positions · {p?.currency}
+                      {v.holdings.length} positions in {p?.currency}
                     </span>
                     {v.freshness !== 'Historical fixture' && v.holdings.length > 0 && (
                       <span>{v.freshness}</span>
@@ -446,10 +457,10 @@ function App() {
                     ) : (
                       <>
                         <span>
-                          {v.source === 'Teaching fixture' ? 'Historical demo · teaching data' : v.source}
+                          {v.source === 'Teaching fixture' ? 'Historical teaching data' : v.source}
                         </span>
                         <span>
-                          {p.name} · {p.currency}
+                          {p.name} ({p.currency})
                         </span>
                         <span>{v.asOf ? 'Oldest price ' + v.asOf : 'No prices'}</span>
                         {v.freshness !== 'Historical fixture' && !!v.holdings.length && (
@@ -571,8 +582,7 @@ function App() {
                 {page === 'Settings' && (
                   <div className="folio settings">
                     <section className="panel content preferences">
-                      <div className="rubric">Preferences</div>
-                      <h2>Workspace settings</h2>
+                      <h2>Appearance and data</h2>
                       <div className="swatches" aria-hidden="true" key={theme}>
                         <i />
                         <i />
@@ -583,8 +593,8 @@ function App() {
                       <label>
                         Appearance
                         <select value={theme} onChange={(e) => setTheme(e.target.value)}>
-                          <option value="light">Light · Oxford &amp; Parchment</option>
-                          <option value="dark">Dark · French Blue &amp; Porcelain</option>
+                          <option value="light">Light (Oxford &amp; Parchment)</option>
+                          <option value="dark">Dark (French Blue &amp; Porcelain)</option>
                           <option value="system">Match system</option>
                         </select>
                       </label>
@@ -598,7 +608,7 @@ function App() {
                       </label>
                       <h3>Portfolio configuration</h3>
                       <p>
-                        {p.name} · {p.currency} · {p.benchmark}
+                        {p.name} ({p.currency}), benchmark {p.benchmark}
                       </p>
                       <button onClick={() => (p.owner_id ? setModal('settings') : create())}>
                         Manage portfolio
@@ -625,7 +635,6 @@ function App() {
                     </section>
                     {!account.data?.signedIn && (
                       <section className="panel content guestSecurity">
-                        <div className="rubric">Sign-in methods</div>
                         <h2>Account security</h2>
                         <p>Sign in to manage authenticators, passkeys and active sessions.</p>
                         <button onClick={create}>Sign in or register</button>
@@ -689,7 +698,7 @@ function App() {
                 {exportPath.includes('snapshots/')
                   ? 'Download saved snapshot (JSON)'
                   : 'Download current valuation (CSV)'}{' '}
-                · {p?.name}
+                for {p?.name}
               </p>
               <ProofFields mfa={!!account.data?.mfaEnabled} />
             </SubmitForm>

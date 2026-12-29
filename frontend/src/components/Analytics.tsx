@@ -61,7 +61,7 @@ export function Table({
             <tr>
               {[
                 'Instrument',
-                'Value · ' + currency,
+                'Value in ' + currency,
                 'Weight',
                 'Unrealized P&L',
                 'Quantity',
@@ -138,7 +138,7 @@ export function Movers({ v }: { v: View }) {
       <div className="panelHead">
         <div>
           <h2>Top movers</h2>
-          <p>Last two local closes · ranked by absolute change</p>
+          <p>Ranked by absolute change between the last two local closes</p>
         </div>
         <Link to="/market-data">Price coverage</Link>
       </div>
@@ -148,7 +148,7 @@ export function Movers({ v }: { v: View }) {
             <span>
               {h.symbol}{' '}
               <small>
-                {h.name} · {h.asOf}
+                {h.name}, {h.asOf}
               </small>
             </span>
             <strong className={tone(h.change)}>{pct(h.change, true)}</strong>

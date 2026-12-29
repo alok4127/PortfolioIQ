@@ -40,7 +40,7 @@ export function SecuritySettings({account, updated}: {account: Account, updated:
   }
   const canEnroll = account.mfaConfigured && (!account.mfaEnabled || account.recoverySignIn)
   return <section className="panel content securitySettings">
-    <h2>Account security</h2><p>Account · <strong>{account.username}</strong></p>
+    <h2>Account security</h2><p>Account, <strong>{account.username}</strong></p>
     <p>{account.enrollmentRequired ? 'An authenticator is required to access this workspace.' :
       account.mfaEnabled ? 'Authenticator verification is enabled.' : 'Protect your workspace with an authenticator app.'}</p>
     {!account.mfaConfigured && <p>Authenticator setup is unavailable until the server encryption key is configured.</p>}
@@ -92,7 +92,7 @@ export function SecuritySettings({account, updated}: {account: Account, updated:
           <small>{new Date(device.last).toLocaleString()}</small></li>)}</ul>
       <label>Sign out<select value={target} onChange={e=>setTarget(e.target.value)}>
         <option value="">All other sessions</option>
-        {devices.data?.filter(d=>!d.current).map(d=><option key={d.id} value={d.id}>{d.label} · {new Date(d.last).toLocaleString()}</option>)}
+        {devices.data?.filter(d=>!d.current).map(d=><option key={d.id} value={d.id}>{d.label}, {new Date(d.last).toLocaleString()}</option>)}
       </select></label>
       <SubmitForm label={target ? 'Sign out selected device' : 'Revoke other sessions'} submit={async form => {
         await api('session/reauth','POST',Object.fromEntries(form))

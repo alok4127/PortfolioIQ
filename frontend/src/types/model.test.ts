@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { money, pct, periodStart, drawdownDates } from './model'
+import { money, pct, periodStart, drawdownDates, periodReturns } from './model'
 it('distinguishes zero, unavailable and signed movement', () => {
   expect(pct(0)).toBe('0.00%')
   expect(pct(null)).toBe('—')
@@ -81,4 +81,11 @@ it('marks the most recent peak, first deepest loss and first recovery within the
   expect(drawdownDates(points.slice(0, 6)).map((p) => p.day)).toEqual(['1', '3'])
   expect(drawdownDates(points.slice(0, 2))).toEqual([])
   expect(drawdownDates([])).toEqual([])
+})
+it('converts both marked indices to returns from the same base as the chart', () => {
+  const marked = periodReturns({portfolio: 123.7, benchmark: 127.09})
+  expect(pct(marked.portfolio, true)).toBe('+23.70%')
+  expect(pct(marked.benchmark, true)).toBe('+27.09%')
+  expect(marked.excess).toBeCloseTo(-0.0339)
+  expect(periodReturns({portfolio: 100, benchmark: 100})).toEqual({portfolio: 0, benchmark: 0, excess: 0})
 })

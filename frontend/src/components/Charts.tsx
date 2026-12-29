@@ -14,7 +14,7 @@ import {
   ReferenceDot,
 } from 'recharts'
 
-import { returnAxis, pct, points, periodLabel, type View } from '../types/model'
+import { periodReturns, returnAxis, pct, points, periodLabel, type View } from '../types/model'
 import { ScrollTable } from './Analytics'
 
 export function Performance({
@@ -40,13 +40,16 @@ export function Performance({
     daily = mode === 'daily',
     comparison = !dd && !daily
   const label = dd ? 'Drawdown' : daily ? 'Daily change' : 'Portfolio'
-  const series = (daily ? v.series.slice(1) : v.series).map((d) => ({
-    day: d.day,
-    value: dd ? d.drawdown : daily ? d.daily : d.portfolio / 100 - 1,
-    benchmark: d.benchmark / 100 - 1,
-    excess: (d.portfolio - d.benchmark) / 100,
-    drawdown: d.drawdown,
-  }))
+  const series = (daily ? v.series.slice(1) : v.series).map((d) => {
+    const { portfolio, benchmark, excess } = periodReturns(d)
+    return {
+      day: d.day,
+      value: dd ? d.drawdown : daily ? d.daily : portfolio,
+      benchmark,
+      excess,
+      drawdown: d.drawdown,
+    }
+  })
   const [expanded, setExpanded] = useState(false)
   const [compare, setCompare] = useState(true)
   const benchmarkVisible = comparison && compare
@@ -132,7 +135,7 @@ export function Performance({
       {expanded && series.length>0 && <div className="return-spotlight">
         <span>{cursor?.day ?? dates}</span>
         <b>{pct((cursor??series[last]).value,true)}</b>
-        <span>{label}{benchmarkVisible?' · '+points((cursor??series[last]).excess)+' vs '+bench:''}</span>
+        <span>{label}{benchmarkVisible?', '+points((cursor??series[last]).excess)+' vs '+bench:''}</span>
       </div>}
       <div className="legend" aria-live="polite">
         <span>
@@ -167,7 +170,7 @@ export function Performance({
             onChange={e=>{play(false);seek(Number(e.target.value))}}/>
         </label>
         {cursor ? <div><strong>{label} {pct(cursor.value,true)}</strong>
-          {benchmarkVisible&&<span>{bench} {pct(cursor.benchmark,true)} · Gap {points(cursor.excess)}</span>}
+          {benchmarkVisible&&<span>{bench} {pct(cursor.benchmark,true)}, Gap {points(cursor.excess)}</span>}
           <button type="button" onClick={()=>{play(false);seek(undefined)}}>Reset</button></div>
           : comparison&&<small>{bench} is the reference for measuring your portfolio’s return.</small>}
       </div>}
@@ -190,7 +193,7 @@ export function Performance({
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart
               aria-label={label + ' chart. Use arrow keys to inspect dates.'}
-              title={label + ' · ' + periodLabel(range) + ' · use left and right arrows to inspect dates'}
+              title={label + ', ' + periodLabel(range) + ', use left and right arrows to inspect dates'}
               accessibilityLayer
               data={series}
               syncId={runs ? sync : undefined}
@@ -305,7 +308,7 @@ export function Performance({
       {!!series.length && (
         <details className="chartData">
           <summary>
-            View chart data · {series.length} {daily ? 'changes' : 'dates'}
+            View chart data ({series.length} {daily ? 'changes' : 'dates'})
           </summary>
           <ScrollTable label="Chart observations">
             <table>

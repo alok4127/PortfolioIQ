@@ -40,7 +40,7 @@ export function Reports({
     <>
       <div className="folio reports">
         <section className="marginNote">
-          <h2 className="rubric">Current valuation · CSV</h2>
+          <h2>Current valuation</h2>
           <Valuation v={v} p={p} />
           <p>
             The CSV includes position prices and dates, values in {p.currency} and unrealized P&amp;L. Missing
@@ -48,7 +48,6 @@ export function Reports({
           </p>
         </section>
         <section className="panel content">
-          <div className="rubric">Archive · JSON</div>
           <h2>Valuation snapshots</h2>
           <p>
             Snapshots preserve the positions, valuation and calculation version in JSON. Private downloads
@@ -73,7 +72,7 @@ export function Reports({
               <button onClick={() => confirmExport(root + 'snapshots/' + s.id)}>
                 Download snapshot #{s.id}
               </button>{' '}
-              · {s.as_of} · Method v{s.version} · saved {new Date(s.created_at).toLocaleString()}
+              for {s.as_of} (method v{s.version}), saved {new Date(s.created_at).toLocaleString()}
             </p>
           ))}
         </section>

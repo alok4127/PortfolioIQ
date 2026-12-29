@@ -54,7 +54,7 @@ export function Imports({ p, edit, updated }: { p: Portfolio; edit: () => void; 
   return (
     <div className="folio intake">
       <section className="marginNote">
-        <h2 className="rubric">CSV workflow</h2>
+        <h2>Import progress</h2>
         <ol className="stages">
           {['Choose file', 'Map columns', 'Review rows', 'Commit holdings'].map((label, i) => (
             <li
@@ -62,12 +62,12 @@ export function Imports({ p, edit, updated }: { p: Portfolio; edit: () => void; 
               aria-current={stage === i ? 'step' : undefined}
               className={i < stage ? 'passed' : ''}
             >
-              <span>{'0' + (i + 1)}</span>
+              {i === stage && <span className="stage-now">Current</span>}
               {label}
             </li>
           ))}
         </ol>
-        <p>UTF-8 CSV · up to 256 KiB and 1,000 rows</p>
+        <p>Use a UTF-8 CSV with up to 1,000 rows and a maximum size of 256 KiB.</p>
         <a href="/sample-holdings.csv" download>
           Download teaching portfolio CSV
         </a>
@@ -156,17 +156,17 @@ export function Imports({ p, edit, updated }: { p: Portfolio; edit: () => void; 
             {result && (
               <div className="preview" tabIndex={0} role="region" aria-label="Import preview">
                 <p role="status">
-                  {result.preview.length} valid · {result.errors.length} errors
+                  {result.preview.length} valid, {result.errors.length} errors
                 </p>
                 {result.preview.map((h: any) => (
                   <p key={h.symbol}>
-                    {h.symbol} · {h.quantity} units · cost {h.cost ?? 'unavailable'} · acquired{' '}
+                    {h.symbol}, {h.quantity} units, cost {h.cost ?? 'unavailable'}, acquired{' '}
                     {h.date || 'not supplied'}
                   </p>
                 ))}
                 {result.errors.map((e: any) => (
                   <p className="error" key={e.row}>
-                    Row {e.row} · {e.message}
+                    Row {e.row}, {e.message}
                   </p>
                 ))}
                 {!result.duplicate && !result.committed && !result.errors.length && (
@@ -189,7 +189,7 @@ export function Imports({ p, edit, updated }: { p: Portfolio; edit: () => void; 
         ) : history.data?.length ? (
           history.data.map((j) => (
             <p key={j.id}>
-              <FileSpreadsheet size={15} /> Import #{j.id} · {j.row_count} rows ·{' '}
+              <FileSpreadsheet size={15} /> Import #{j.id}, {j.row_count} rows {' '}
               {new Date(j.created_at).toLocaleString()}
             </p>
           ))
