@@ -2,6 +2,8 @@
 
 PortfolioIQ is an investment research workspace for importing positions, comparing a portfolio with a benchmark, exploring risk, and exporting a dated valuation. The default Core Growth portfolio uses fictional instruments and a bundled historical teaching series. Visitors can explore it immediately. Register a local account to save private portfolios.
 
+[Stress-test Core Growth](https://alokramtekeportfolio.vercel.app/demos/portfolioiq/) · [Watch the dashboard](https://alokramtekeportfolio.vercel.app/assets/demos/portfolioiq.webm)
+
 ![PortfolioIQ dashboard showing the historical teaching portfolio](docs/overview.png)
 
 ## Run on Windows
