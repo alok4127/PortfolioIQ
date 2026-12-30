@@ -1085,3 +1085,16 @@ html:not([data-theme=dark]) .statement .ledger :focus-visible {outline-color:var
     background:var(--export-fill);color:#102640;border-color:var(--export-line)
   }
 }
+
+/* The desktop header and rail start on the same Oxford or French blue. */
+@media screen and (min-width:801px) {
+  #workspace-navigation {
+    background-image:linear-gradient(to bottom,var(--nav-top) 64px,var(--statement-base) 74%);
+    box-shadow:none;
+  }
+  #workspace-navigation .brand {border-bottom-color:transparent}
+  #workspace-content > header {
+    background-image:linear-gradient(to right,var(--nav-top),var(--statement-top));
+    border-bottom-color:transparent;
+  }
+}
