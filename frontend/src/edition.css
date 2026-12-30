@@ -1098,3 +1098,25 @@ html:not([data-theme=dark]) .statement .ledger :focus-visible {outline-color:var
     border-bottom-color:transparent;
   }
 }
+
+/* Size the valuation to the available column, including when the rail is collapsed. */
+@media screen and (min-width:1111px) {
+  #workspace-content .overview .statement:not(.analysis) .ledger:has(.leadValue) {
+    container-type:inline-size;box-shadow:none;
+    background-image:linear-gradient(145deg,var(--statement-top),var(--statement-base) 92%)
+  }
+  .overview .statement .ledger .leadValue strong:not(.largeAmount) {
+    font-size:clamp(1.85rem,17.25cqi,4.25rem);line-height:1.12;letter-spacing:-.035em;font-weight:650
+  }
+  .overview .statement .ledger .leadValue h2.rubric {font-size:.98rem;font-weight:550;color:var(--text)}
+  .overview .statement .ledger .balance {gap:9px;margin-block:1rem 1.5rem}
+  .overview .statement .ledger .periodFigure strong {font-size:clamp(1.65rem,13cqi,2.65rem);margin-top:.45rem}
+  .overview .statement .ledger .turns button {min-height:36px;border-radius:0}
+  .overview .statement .ledger .turns button[aria-pressed=true] {font-weight:650;text-decoration:underline;text-underline-offset:4px}
+  .overview .statement .ledger > a:last-child {
+    display:inline-flex;align-items:center;justify-content:center;align-self:flex-start;
+    background:var(--export-fill);color:#102640;padding:.65rem 1.15rem;min-height:42px;
+    font-size:.95rem;font-weight:650;border-radius:4px;text-decoration:none
+  }
+  .overview .statement .ledger > a:last-child:is(:focus-visible,:hover) {text-decoration:underline;text-underline-offset:4px}
+}
