@@ -34,6 +34,7 @@ function Sparkline({ trades }: { trades: Trade[] }) {
 }
 
 export function MarketWatch({ holdings }: { holdings: Position[] }) {
+  const portfolioDemo = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-portfolio-demo')
   const [quotes, setQuotes] = useState<Record<string, Trade[]>>({})
   const [connection, setConnection] = useState('Connecting')
   const [attempt, retryFeed] = useState(0)
@@ -46,6 +47,7 @@ export function MarketWatch({ holdings }: { holdings: Position[] }) {
     refetchInterval: 15000,
   })
   useEffect(() => {
+    if (portfolioDemo) return
     let disposed = false
     let socket: WebSocket
     let retry: number
@@ -126,6 +128,18 @@ export function MarketWatch({ holdings }: { holdings: Position[] }) {
       else if (socket.readyState === WebSocket.OPEN) socket.close()
     }
   }, [attempt])
+  if (portfolioDemo) {
+    const priced = holdings.filter(row => row.asOf && row.price != null && row.kind.toLowerCase() !== 'cash')
+    return <section className="panel watch">
+      <div className="panelHead"><div><h2>Closing prices</h2>
+        <p>Historical teaching data from this portfolio. Live exchange feeds are off in the demo.</p>
+      </div></div>
+      {priced.length ? <div className="quoteGrid historical-closes">{priced.map(row =>
+        <div key={row.id}><strong>{row.symbol}</strong><span>{money(row.price, row.currency)}</span>
+          <small>{row.name} · {row.asOf}</small></div>)}</div>
+        : <p>No dated positions. Add a priced holding to see its closing price.</p>}
+    </section>
+  }
   function tile(symbol: string, trade?: Trade, streaming = false) {
     const age = trade ? now - Date.parse(trade.time) : Infinity
     const fresh = age >= -5000 && age < 60000
@@ -165,7 +179,7 @@ export function MarketWatch({ holdings }: { holdings: Position[] }) {
               'No current price'
             )
           ) : (
-            'Awaiting first trade'
+            connection === 'Connected' ? 'Waiting for a trade' : 'No quote available'
           )}
         </small>
         {streaming && trade && <Sparkline trades={quotes[symbol] ?? []} />}

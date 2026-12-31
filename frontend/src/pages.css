@@ -876,3 +876,32 @@ dialog .tabs button:not(.selected):hover {
 .folio .marginNote p {line-height:1.6}
 .folio .portfolioRow {min-height:54px}
 .folio .portfolioRow:hover strong {text-decoration:underline;text-underline-offset:3px}
+
+.statement .value-breakdown{margin-top:18px;font-size:14px;line-height:1.5;color:var(--text);min-width:0;text-align:left}
+.value-breakdown label,.holding-value{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap}
+.statement .value-breakdown select{padding:5px 8px;min-height:38px;min-width:0;max-width:100%;font:inherit;font-weight:600;cursor:pointer;border:1px solid color-mix(in srgb,currentColor 52%,transparent);background:transparent;border-radius:4px;color:inherit}
+.statement .value-breakdown option{background:Canvas;color:CanvasText}
+.value-breakdown .holding-share{margin:10px 0 7px;background:color-mix(in srgb,currentColor 18%,transparent);height:7px;overflow:hidden}
+.holding-share i{display:block;height:100%;background:#e8ddb6}
+.holding-value{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.capital .parts :is(a,button)>span:first-child::before{display:none}
+.capital .parts :is(a,button){position:relative;padding-block:10px 15px;border-right:none}
+.capital .parts :is(a,button)::after{content:'';position:absolute;bottom:4px;height:4px;inset-inline:8px;background:linear-gradient(to right,currentColor var(--share),color-mix(in srgb,currentColor 12%,transparent) var(--share));opacity:.64}
+.capital .parts :is(a,button).lit::after{opacity:1;height:6px}
+@media(max-width:700px){
+ .overview .statement .ledger .value-breakdown{width:100%;margin-top:10px}
+ .statement .value-breakdown select{min-height:44px}
+ .capital .parts:not(.weights){grid-template-columns:minmax(0,1fr);gap:5px}
+ .capital .parts:not(.weights) a{padding-inline:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-motion='off']) .holding-share i{transition:width .48s cubic-bezier(.2,.75,.25,1)}
+ html:not([data-motion='off']) .holding-value{animation:reprice .32s ease-out}
+ @keyframes reprice{from{opacity:.25;transform:translateY(4px)}}
+}
+.historical-closes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:18px}
+.historical-closes > div {display:grid;grid-template-columns:1fr auto;gap:5px 12px;border-top:1px solid var(--line);padding:12px 0}
+.historical-closes small {grid-column:1/-1}
+.risk-glossary {margin:10px 0;font-size:.88rem;line-height:1.55;color:inherit}
+.risk-glossary summary {color:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.risk-glossary p {color:inherit;margin:8px 0}

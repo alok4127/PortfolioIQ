@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { money, pct, points, periodLabel, periodReturns, dailyExtremes, type Portfolio, type View } from '../types/model'
 
 function tone(n: number | null) {
@@ -20,6 +20,30 @@ function ReturnTrace({ series }: { series: View['series'] }) {
     <polyline points={points.join(' ')} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
     <circle cx="200" cy={y(series[series.length - 1].portfolio)} r="3" fill="currentColor" />
   </svg>
+}
+
+function ValueBreakdown({ daily, currency }: { daily: View; currency: string }) {
+  const [id, choose] = useState<number>()
+  const positions = daily.holdings.filter(h => h.value != null && h.weight != null)
+    .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
+  const current = positions.find(h => h.id === id) ?? positions[0]
+  if (!current || !daily.total || current.value == null || current.weight == null) return null
+  return <div className="value-breakdown">
+    <label>Inside this value
+      <select value={current.id} onChange={e => choose(Number(e.target.value))} aria-label="Inspect a holding">
+        {positions.map(h => <option key={h.id} value={h.id}>{h.symbol}</option>)}
+      </select>
+    </label>
+    <div aria-live="polite" aria-atomic="true">
+      <div className="holding-share" aria-hidden="true">
+        <i style={{width: Math.max(0, Math.min(100, current.weight * 100)) + '%'}} />
+      </div>
+      <div className="holding-value" key={current.id}>
+        <b>{money(current.value,currency)}</b>
+        <span>{pct(current.weight)} of total</span>
+      </div>
+    </div>
+  </div>
 }
 
 export function Ledger({
@@ -43,6 +67,7 @@ export function Ledger({
       <div className="leadValue">
         <h2 className="rubric">Portfolio value ({p.currency})</h2>
         <strong className={valuation.length > 12 ? 'largeAmount' : ''}>{valuation}</strong>
+        <ValueBreakdown daily={daily} currency={p.currency}/>
 
       <button type="button" className="toPerformance" onClick={e=>{
         const target=e.currentTarget.closest('.statement')?.querySelector<HTMLElement>('.performance')
@@ -77,7 +102,10 @@ export function Ledger({
           <dd>{pct(v.metrics.volatility)}</dd>
         </div>
       </dl>
-      <Turns v={v} pin={pin} onPin={onPin} />
+        <details className="risk-glossary"><summary>What do these figures mean?</summary>
+          <p>Drawdown is the largest fall from a previous peak. Annualized volatility describes how widely returns varied, scaled to a year.</p>
+        </details>
+        <Turns v={v} pin={pin} onPin={onPin} />
       <Link to="/analytics/risk">
         Review risk
       </Link>
@@ -135,15 +163,9 @@ type Selection = {
   choose: (name: string) => void
 }
 export function Capital({ v, p, selection }: { v: View; p: Portfolio; selection?: Selection }) {
-  const navigate = useNavigate()
   const [local, setLocal] = useState<Group>('symbol')
   const group = selection?.group ?? local
   const regroup = selection?.regroup ?? setLocal
-  function pick(name: string) {
-    if (selection) selection.choose(selection.selected === name ? '' : name)
-    else
-      navigate('/allocation', { state: { group, position: v.holdings.findIndex((h) => h[group] === name) } })
-  }
   const [active, highlight] = useState('')
   const amounts = new Map<string, { weight: number; value: number }>()
   for (const h of v.holdings) {
@@ -153,14 +175,6 @@ export function Capital({ v, p, selection }: { v: View; p: Portfolio; selection?
     amounts.set(name, { weight: (prior?.weight ?? 0) + h.weight, value: (prior?.value ?? 0) + h.value })
   }
   const parts = [...amounts].sort((a, b) => b[1].weight - a[1].weight)
-  const colors = [
-    'var(--allocation-1)',
-    'var(--allocation-5)',
-    'var(--allocation-2)',
-    'var(--allocation-4)',
-    'var(--allocation-3)',
-    'var(--allocation-6)',
-  ]
   return (
     <section className="capital allocation" aria-label="Current allocation">
       <div className="capitalHead">
@@ -188,30 +202,11 @@ export function Capital({ v, p, selection }: { v: View; p: Portfolio; selection?
         <p>Weights require complete pricing and same-day FX.</p>
       ) : (
         <>
-          <div key={group} className="ribbon" aria-hidden="true">
-            {parts.map(([name, data], i) => (
-              <div
-                key={name}
-                onClick={() => pick(name)}
-                style={{ width: data.weight * 100 + '%', backgroundColor: colors[i % colors.length] }}
-                className={
-                  (active || selection?.selected) === name
-                    ? 'lit'
-                    : active || selection?.selected
-                      ? 'dim'
-                      : ''
-                }
-                onMouseEnter={() => highlight(name)}
-                onMouseLeave={() => highlight('')}
-                title={name + ', ' + pct(data.weight)}
-              />
-            ))}
-          </div>
           <div key={'labels-' + group} className={selection ? 'parts weights' : 'parts'}>
             {parts.map(([name, data], i) => {
               const selected = selection?.selected === name
               const props = {
-                style: { '--swatch': colors[i % colors.length], '--order': Math.min(i, 6) } as CSSProperties,
+                style: { '--share': Math.max(0,Math.min(100,data.weight*100))+'%', '--order': Math.min(i, 6) } as CSSProperties,
                 className: active === name || selected ? 'lit' : '',
                 onMouseEnter: () => highlight(name),
                 onMouseLeave: () => highlight(''),
@@ -231,7 +226,7 @@ export function Capital({ v, p, selection }: { v: View; p: Portfolio; selection?
                 </>
               )
               return selection ? (
-                <button key={name} {...props} aria-pressed={selected} onClick={() => pick(name)}>
+                <button key={name} {...props} aria-pressed={selected} onClick={() => selection.choose(selected ? '' : name)}>
                   {body}
                 </button>
               ) : (

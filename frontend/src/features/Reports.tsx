@@ -78,7 +78,7 @@ export function Reports({
         </section>
       </div>
       <div className="exportPreview">
-        <details>
+        <details open>
           <summary>Inspect positions before export</summary>
           <Table rows={v.holdings} currency={p.currency} />
         </details>
