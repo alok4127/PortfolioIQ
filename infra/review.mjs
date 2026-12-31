@@ -67,7 +67,7 @@ export async function review({ run, send, wait, artifacts, privateView, testPass
     )
     await audit('expanded holdings')
     await click('.columnToggle')
-    assert.equal(await run("document.querySelectorAll('.ribbon[aria-hidden=true] > div').length"), 5)
+    assert(await run("Array.from(document.querySelectorAll('.capital .parts a')).every(a => parseFloat(a.style.getPropertyValue('--share')) > 0 && a.getBoundingClientRect().width > 0)"))
     assert.equal(await run("document.querySelectorAll('.capital .parts a').length"), 5)
     await run('document.querySelector(\'.chart [tabindex="0"]\').focus()')
     await key()

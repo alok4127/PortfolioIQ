@@ -11,6 +11,7 @@ const child = spawn(
   browser,
   [
     '--headless=new',
+    '--mute-audio',
     '--disable-gpu',
     '--no-first-run',
     '--disable-background-networking',
@@ -165,9 +166,9 @@ try {
       const rail=getComputedStyle(el('aside'))
       return [rail.backgroundColor,rail.visibility,box('aside').width>=(innerWidth<=800?206:198) && box('aside').width<=232,document.documentElement.scrollWidth<=document.documentElement.clientWidth,
         box('.chart').width>200,box('.recharts-line-curve').width>100,
-        box('.ribbon').top>box('.stripPlot').bottom,box('.stripPlot').top>=box('.chart').bottom,
+        box('.capital .parts a').top>box('.stripPlot').bottom,box('.stripPlot').top>=box('.chart').bottom,
         box('.ledger').right<=box('.chart').left,
-        box('.navList a.active').height>=24,box('.chart').bottom<=box('.ribbon').top]
+        box('.navList a.active').height>=24,box('.chart').bottom<=box('.capital .parts a').top]
     })()`)
     assert.deepEqual(
       actual,
