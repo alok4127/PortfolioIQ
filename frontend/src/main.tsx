@@ -84,7 +84,11 @@ function App() {
     queryFn: () => api<Account>('session'),
     refetchInterval: 30000,
     refetchOnWindowFocus: 'always',
-    retry: false,
+    // The online event can precede a working connection. Retry only fetch transport
+    // failures, never a server rejection. The network handler owns revalidation.
+    refetchOnReconnect: false,
+    retry: (attempt, error) => attempt < 2 && error instanceof TypeError,
+    retryDelay: (attempt) => 500 * 2 ** attempt,
   })
   const [verifyAfter, setVerifyAfter] = useState(0)
   const identity = account.data?.username
@@ -121,7 +125,7 @@ function App() {
   const alert = account.data?.securityAlert || 0
   const locked = Boolean(
     (account.data?.signedIn || account.data?.enrollmentRequired) &&
-    (offline || account.isError || account.dataUpdatedAt < verifyAfter),
+    (offline || account.isError || account.failureCount > 0 || account.dataUpdatedAt < verifyAfter),
   )
   const list = useQuery({
     queryKey: ['portfolios', identity, account.data?.signedIn],

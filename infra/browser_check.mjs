@@ -360,7 +360,21 @@ try {
       ),
     'locked private view',
   )
+  // Exercise a link that reports online before the first session request can get through.
+  await run(`(() => {
+    const original = window.fetch
+    window.fetch = function(input, init) {
+      if (input === '/api/session') {
+        window.fetch = original
+        window.sessionRequestDropped = true
+        return Promise.reject(new TypeError('Network unavailable during reconnect'))
+      }
+      return original.call(this, input, init)
+    }
+  })()`)
   await network(false)
+  await wait(() => run('window.sessionRequestDropped === true'), 'session check on reconnect')
+  assert.equal(await hasPrivate(), false, 'private data stays hidden after a transport failure')
   await wait(hasPrivate, 'reverified private portfolio')
   console.log('PASS: private view hidden offline and restored after reconnect')
   if (synthetic) issues += await review({ run, send, wait, artifacts, privateView: true, testPassword })
