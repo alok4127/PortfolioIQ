@@ -365,9 +365,14 @@ try {
     const original = window.fetch
     window.fetch = function(input, init) {
       if (input === '/api/session') {
+        if (!window.sessionRequestDropped) {
+          window.sessionRequestDropped = true
+          return Promise.reject(new TypeError('Network unavailable during reconnect'))
+        }
         window.fetch = original
-        window.sessionRequestDropped = true
-        return Promise.reject(new TypeError('Network unavailable during reconnect'))
+        return new Promise(resolve => {
+          window.resumeSessionCheck = () => resolve(original.call(this, input, init))
+        })
       }
       return original.call(this, input, init)
     }
@@ -375,6 +380,9 @@ try {
   await network(false)
   await wait(() => run('window.sessionRequestDropped === true'), 'session check on reconnect')
   assert.equal(await hasPrivate(), false, 'private data stays hidden after a transport failure')
+  await wait(() => run("typeof window.resumeSessionCheck === 'function'"), 'session retry')
+  assert.equal(await hasPrivate(), false, 'a pending session response cannot reveal private data')
+  await run('window.resumeSessionCheck()')
   await wait(hasPrivate, 'reverified private portfolio')
   console.log('PASS: private view hidden offline and restored after reconnect')
   if (synthetic) issues += await review({ run, send, wait, artifacts, privateView: true, testPassword })

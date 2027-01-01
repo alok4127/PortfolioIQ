@@ -899,7 +899,12 @@ dialog .tabs button:not(.selected):hover {
  html:not([data-motion='off']) .holding-value{animation:reprice .32s ease-out}
  @keyframes reprice{from{opacity:.25;transform:translateY(4px)}}
 }
-.historical-closes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:18px}
+.watch .quoteGrid.historical-closes {
+  --quote-gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: var(--quote-gap) calc(var(--quote-gap) + 6px);
+}
+.historical-closes strong { min-width: 0; overflow-wrap: anywhere; }
 .historical-closes > div {display:grid;grid-template-columns:1fr auto;gap:5px 12px;border-top:1px solid var(--line);padding:12px 0}
 .historical-closes small {grid-column:1/-1}
 .risk-glossary {margin:10px 0;font-size:.88rem;line-height:1.55;color:inherit}

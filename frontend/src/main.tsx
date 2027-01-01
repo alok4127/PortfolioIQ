@@ -24,7 +24,7 @@ import {
   Download,
   Plus,
 } from 'lucide-react'
-import { api } from './services/api'
+import { api, verifySession } from './services/api'
 import { Portfolio, Position, View, money, periodStart } from './types/model'
 import { Directory, Holdings } from './components/Book'
 import { Dialog, Login, PortfolioForm, HoldingForm } from './features/Forms'
@@ -79,18 +79,17 @@ function App() {
     document.documentElement.dataset.motion = motion ? 'off' : 'on'
     localStorage.setItem('motion', motion ? 'off' : 'on')
   }, [motion])
+  const [verifyAfter, setVerifyAfter] = useState(0)
   const account = useQuery({
     queryKey: ['session'],
-    queryFn: () => api<Account>('session'),
+    queryFn: ({ signal }) => verifySession<Account>(signal, () => setVerifyAfter(Date.now())),
     refetchInterval: 30000,
     refetchOnWindowFocus: 'always',
     // The online event can precede a working connection. Retry only fetch transport
     // failures, never a server rejection. The network handler owns revalidation.
     refetchOnReconnect: false,
-    retry: (attempt, error) => attempt < 2 && error instanceof TypeError,
-    retryDelay: (attempt) => 500 * 2 ** attempt,
+    retry: false,
   })
-  const [verifyAfter, setVerifyAfter] = useState(0)
   const identity = account.data?.username
   useEffect(() => {
     function recheck() {
