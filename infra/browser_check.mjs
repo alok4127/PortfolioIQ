@@ -352,6 +352,8 @@ try {
   await send('Page.navigate', { url: base + '/portfolios/' + privateId })
   const hasPrivate = () => run("document.querySelector('h1')?.textContent==='Private lock check'")
   await wait(hasPrivate, 'private portfolio')
+  // Once the shell is interactive, recovery must not need another script download.
+  await send('Network.setBlockedURLs', { urls: ['*coinbase.com*', '*/assets/*.js*'] })
   await network(true)
   await wait(
     () =>
@@ -384,6 +386,8 @@ try {
   assert.equal(await hasPrivate(), false, 'a pending session response cannot reveal private data')
   await run('window.resumeSessionCheck()')
   await wait(hasPrivate, 'reverified private portfolio')
+  await wait(() => run("!!document.querySelector('.recharts-line-curve')"), 'restored private chart')
+  await send('Network.setBlockedURLs', { urls: ['*coinbase.com*'] })
   console.log('PASS: private view hidden offline and restored after reconnect')
   if (synthetic) issues += await review({ run, send, wait, artifacts, privateView: true, testPassword })
   assert.deepEqual(errors, [], 'Browser console errors: ' + JSON.stringify(errors))

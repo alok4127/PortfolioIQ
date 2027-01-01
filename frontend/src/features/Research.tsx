@@ -1,10 +1,12 @@
-import { lazy, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Ledger, Capital, Turns, type Group } from '../components/Statement'
 import { Table, Movers, Method } from '../components/Analytics'
 import { MarketWatch } from '../components/MarketWatch'
 import { money, pct, periodLabel, points, drawdownDates, type Portfolio, type View } from '../types/model'
-const Performance = lazy(() => import('../components/Charts').then((m) => ({ default: m.Performance })))
+// The initial overview must survive a disconnect after the title renders.
+// Keep the chart in the startup module graph so a rejected lazy import cannot blank the workspace.
+import { Performance } from '../components/Charts'
 export function Research({
   page,
   p,
