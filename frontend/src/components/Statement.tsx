@@ -28,6 +28,7 @@ function ValueBreakdown({ daily, currency }: { daily: View; currency: string }) 
     .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
   const current = positions.find(h => h.id === id) ?? positions[0]
   if (!current || !daily.total || current.value == null || current.weight == null) return null
+  const index = positions.indexOf(current)
   return <div className="value-breakdown">
     <label>Inside this value
       <select value={current.id} onChange={e => choose(Number(e.target.value))} aria-label="Inspect a holding">
@@ -43,6 +44,11 @@ function ValueBreakdown({ daily, currency }: { daily: View; currency: string }) 
         <span>{pct(current.weight)} of total</span>
       </div>
     </div>
+    {positions.length > 1 && <div className="holding-nav">
+      <button type="button" aria-label="Previous holding" disabled={index === 0} onClick={()=>choose(positions[index-1].id)}>←</button>
+      <span role="status">{current.symbol} · {index+1} of {positions.length}</span>
+      <button type="button" aria-label="Next holding" disabled={index === positions.length-1} onClick={()=>choose(positions[index+1].id)}>→</button>
+    </div>}
   </div>
 }
 

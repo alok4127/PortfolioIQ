@@ -910,3 +910,7 @@ dialog .tabs button:not(.selected):hover {
 .risk-glossary {margin:10px 0;font-size:.88rem;line-height:1.55;color:inherit}
 .risk-glossary summary {color:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .risk-glossary p {color:inherit;margin:8px 0}
+.holding-nav{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;text-align:center;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.statement .holding-nav button{background:none;color:inherit;border:0;min-width:44px;min-height:44px;font-size:20px;cursor:pointer}
+.statement .holding-nav button:disabled{opacity:.5;cursor:default}
+.statement .holding-nav button:enabled:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
